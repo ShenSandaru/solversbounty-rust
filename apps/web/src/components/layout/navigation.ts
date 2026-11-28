@@ -42,10 +42,34 @@ const getStartedItem: NavItem = {
   shortLabel: "Start",
 };
 
-const adminItem: NavItem = {
+const adminOverviewItem: NavItem = {
   href: "/admin",
-  label: "Admin",
-  shortLabel: "Admin",
+  label: "Overview",
+  shortLabel: "Overview",
+};
+
+const adminCreatorsItem: NavItem = {
+  href: "/admin?section=creators",
+  label: "Creators",
+  shortLabel: "Creators",
+};
+
+const adminReviewsItem: NavItem = {
+  href: "/admin?section=reviews",
+  label: "Solver reviews",
+  shortLabel: "Reviews",
+};
+
+const adminModerationItem: NavItem = {
+  href: "/admin?section=moderation",
+  label: "Moderation",
+  shortLabel: "Moderation",
+};
+
+const adminPayoutsItem: NavItem = {
+  href: "/admin?section=payouts",
+  label: "Payouts",
+  shortLabel: "Payouts",
 };
 
 /** @deprecated Prefer navItemsForMode — kept for any leftover imports. */
@@ -57,17 +81,32 @@ export const navItems = [
 ] as const;
 
 export function navItemsForMode(mode: OnboardingJourney | null, options?: { isAdmin?: boolean }): NavItem[] {
-  const withAdmin = (items: NavItem[]) => (options?.isAdmin ? [...items, adminItem] : items);
+  if (options?.isAdmin) {
+    return [
+      adminOverviewItem,
+      adminCreatorsItem,
+      adminReviewsItem,
+      adminModerationItem,
+      adminPayoutsItem,
+    ];
+  }
   if (mode === "solver") {
-    return withAdmin([marketplaceItem, solverActivityItem]);
+    return [marketplaceItem, solverActivityItem];
   }
   if (mode === "creator") {
-    return withAdmin([creatorBountiesItem, createItem, researchItem]);
+    return [creatorBountiesItem, createItem, researchItem];
   }
-  return withAdmin([marketplaceItem, getStartedItem]);
+  return [marketplaceItem, getStartedItem];
 }
 
-export function isNavActive(pathname: string, href: string): boolean {
+export function isNavActive(pathname: string, href: string, activeSection?: string | null): boolean {
+  if (href.startsWith("/admin?section=")) {
+    const targetSection = href.slice("/admin?section=".length);
+    return pathname === "/admin" && activeSection === targetSection;
+  }
+  if (href === "/admin") {
+    return pathname === "/admin" && !activeSection;
+  }
   if (href === "/bounties") {
     return pathname === "/bounties" || /^\/bounties\/(?!create$).+/.test(pathname);
   }

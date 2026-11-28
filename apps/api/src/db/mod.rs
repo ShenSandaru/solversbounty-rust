@@ -1,4 +1,6 @@
-use sqlx::postgres::PgPoolOptions;
+use std::str::FromStr;
+
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::PgPool;
 use tracing::error;
 
@@ -16,7 +18,18 @@ pub async fn connect_optional(config: &AppConfig) -> (Option<PgPool>, DatabaseSt
     let Some(url) = config.database_url.as_ref() else {
         return (None, DatabaseStatus::NotConfigured);
     };
-    match PgPoolOptions::new().max_connections(5).connect(url).await {
+    let options = match PgConnectOptions::from_str(url) {
+        Ok(opts) => opts.statement_cache_capacity(0),
+        Err(err) => {
+            error!("Database URL parse failed: {}", err);
+            return (None, DatabaseStatus::Down);
+        }
+    };
+    match PgPoolOptions::new()
+        .max_connections(5)
+        .connect_with(options)
+        .await
+    {
         Ok(pool) => {
             if sqlx::query("SELECT 1").execute(&pool).await.is_err() {
                 error!("Database ping failed");

@@ -21,13 +21,12 @@ describe("navItemsForMode", () => {
     ]);
   });
 
-  it("adds Admin only for allowlisted admin sessions", () => {
-    expect(navItemsForMode(null, { isAdmin: true }).map((item) => item.label)).toEqual([
-      "Marketplace",
-      "Get started",
-      "Admin",
-    ]);
-    expect(navItemsForMode("solver").map((item) => item.label)).not.toContain("Admin");
+  it("shows only Admin navigation for allowlisted admin sessions", () => {
+    const expected = ["Overview", "Creators", "Solver reviews", "Moderation", "Payouts"];
+    expect(navItemsForMode(null, { isAdmin: true }).map((item) => item.label)).toEqual(expected);
+    expect(navItemsForMode("solver", { isAdmin: true }).map((item) => item.label)).toEqual(expected);
+    expect(navItemsForMode("creator", { isAdmin: true }).map((item) => item.label)).toEqual(expected);
+    expect(navItemsForMode("solver").map((item) => item.label)).not.toContain("Moderation");
   });
 });
 

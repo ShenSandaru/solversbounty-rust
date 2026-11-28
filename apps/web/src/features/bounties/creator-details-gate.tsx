@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { useAuthSession } from "@/features/auth/auth-session";
+import { findCreatorBlock, subscribeBlockedCreators } from "@/features/admin/creator-moderation";
 
 export type CreatorType = "individual" | "academic" | "company" | "community";
 
@@ -89,13 +91,35 @@ function getProfileSnapshot(): CreatorProfile | null {
 }
 
 export function CreatorDetailsGate({ children }: { children: React.ReactNode }) {
+  const { session } = useAuthSession();
   const saved = useSyncExternalStore(subscribeProfile, getProfileSnapshot, () => null);
+  const blockedEntry = useSyncExternalStore(
+    subscribeBlockedCreators,
+    () => findCreatorBlock(session?.walletAddress, saved?.organizationName),
+    () => null,
+  );
   const [editing, setEditing] = useState(false);
   const [organizationName, setOrganizationName] = useState("");
   const [creatorType, setCreatorType] = useState<CreatorType>("individual");
   const [researchFocus, setResearchFocus] = useState("");
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  if (blockedEntry) {
+    return (
+      <section
+        className="mt-6 max-w-2xl rounded-xl border border-destructive/40 bg-destructive/10 p-6 text-sm leading-6"
+        role="alert"
+      >
+        <p className="font-semibold text-destructive">Creator publishing restricted</p>
+        <p className="mt-2 text-foreground">
+          This creator wallet or organization (<code className="font-mono">{blockedEntry.identifier}</code>) has been
+          blocked by an administrator based on solver feedback.
+        </p>
+        <p className="mt-2 text-muted-foreground">Reason: {blockedEntry.reason}</p>
+      </section>
+    );
+  }
 
   const showForm = !saved || editing;
 

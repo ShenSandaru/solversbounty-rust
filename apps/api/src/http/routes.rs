@@ -52,6 +52,7 @@ pub fn router(state: AppState) -> Router {
         .route("/bounties/{id}/payouts", get(rewards::bounty_payouts))
         .route("/admin/payouts", get(rewards::admin_payouts))
         .route("/admin/payouts/run", post(rewards::admin_run_payouts))
+        .route("/admin/creators", get(bounties::admin_creators))
         .layer(RequestBodyLimitLayer::new(limit))
         .layer(cors)
         .layer(middleware::from_fn(mw::request_id))

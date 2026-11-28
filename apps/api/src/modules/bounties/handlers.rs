@@ -67,6 +67,21 @@ pub async fn list_bounties(
     Ok(Json(Value::Array(out)))
 }
 
+pub async fn admin_creators(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let pool = state.require_pool()?;
+    let user = resolve_auth_user(pool, &headers).await?;
+    if user.role != "admin" {
+        return Err(ApiError::forbidden("Forbidden."));
+    }
+    let rows = repo::list_creators(pool)
+        .await
+        .map_err(|_| ApiError::internal())?;
+    Ok(Json(Value::Array(rows)))
+}
+
 pub async fn public_bounty(
     State(state): State<AppState>,
     Path(id): Path<String>,

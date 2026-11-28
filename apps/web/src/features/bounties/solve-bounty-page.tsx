@@ -13,6 +13,7 @@ import { apiBaseUrl } from "@/features/auth/auth-client";
 import { useAuthSession } from "@/features/auth/auth-session";
 import { formatDeadline } from "@/lib/dates";
 import { BountyClientError, acceptResearchConsent, readPublicBounty, readSolvingSession, startSolvingSession, submitSolvingAnswer, type SolvingSessionView } from "./bounty-api";
+import { SolverFeedbackPanel } from "./solver-feedback-panel";
 import type { PublicBounty } from "@solversbounty/shared";
 
 const sessionKey = (bountyId: string) => `sb-solving:${bountyId}`;
@@ -116,16 +117,19 @@ export function SolveBountyPage({ id }: { id: string }) {
       {error ? <p className="mt-6 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p> : null}
       {bounty ? (
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
-          <section className="surface p-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <CategoryBadge category={bounty.category} />
-              <span className="rounded-full border border-input bg-secondary px-2.5 py-1 text-xs font-medium capitalize">{bounty.status}</span>
-            </div>
-            <h2 className="mt-4 text-lg font-semibold">Question</h2>
-            <p className="mt-3 whitespace-pre-wrap rounded-lg border border-border bg-background px-4 py-3 text-base leading-8">{solving?.prompt ?? bounty.prompt}</p>
-            {bounty.instructions ? <p className="mt-4 text-sm leading-6 text-muted-foreground">{bounty.instructions}</p> : null}
-            {solving ? <AnswerForm solving={solving} answer={answer} busy={busy === "submit"} onAnswer={setAnswer} onSubmit={() => void submit()} /> : <ConsentPanel signedIn={Boolean(session)} open={bounty.status === "active"} busy={busy === "consent"} onStart={() => void start()} />}
-          </section>
+          <div>
+            <section className="surface p-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <CategoryBadge category={bounty.category} />
+                <span className="rounded-full border border-input bg-secondary px-2.5 py-1 text-xs font-medium capitalize">{bounty.status}</span>
+              </div>
+              <h2 className="mt-4 text-lg font-semibold">Question</h2>
+              <p className="mt-3 whitespace-pre-wrap rounded-lg border border-border bg-background px-4 py-3 text-base leading-8">{solving?.prompt ?? bounty.prompt}</p>
+              {bounty.instructions ? <p className="mt-4 text-sm leading-6 text-muted-foreground">{bounty.instructions}</p> : null}
+              {solving ? <AnswerForm solving={solving} answer={answer} busy={busy === "submit"} onAnswer={setAnswer} onSubmit={() => void submit()} /> : <ConsentPanel signedIn={Boolean(session)} open={bounty.status === "active"} busy={busy === "consent"} onStart={() => void start()} />}
+            </section>
+            <SolverFeedbackPanel bountyId={bounty.id} />
+          </div>
           <aside className="surface gradient-border relative h-fit overflow-hidden p-6 lg:sticky lg:top-24">
             <RewardDisplay lamports={bounty.rewardLamports} size="lg" />
             <ul className="mt-4 grid gap-2 text-sm leading-6 text-muted-foreground">

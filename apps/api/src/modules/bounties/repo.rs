@@ -311,6 +311,42 @@ fn to_public_questions(
         .collect()
 }
 
+pub async fn list_creators(pool: &PgPool) -> Result<Vec<serde_json::Value>, sqlx::Error> {
+    let rows = sqlx::query(&format!(
+        "SELECT u.id, u.wallet_address,
+                COUNT(b.id)::int AS bounty_count,
+                COUNT(b.id) FILTER (WHERE b.status = 'active'::bounty_status)::int AS active_count,
+                MAX(b.created_at) AS latest_bounty_at
+         FROM {users} u
+         JOIN {bounties} b ON b.creator_id = u.id
+         GROUP BY u.id, u.wallet_address
+         ORDER BY latest_bounty_at DESC",
+        users = tables::USERS,
+        bounties = tables::BOUNTIES
+    ))
+    .fetch_all(pool)
+    .await?;
+
+    let out = rows
+        .into_iter()
+        .map(|r| {
+            let id: Uuid = r.get("id");
+            let wallet_address: String = r.get("wallet_address");
+            let bounty_count: i32 = r.get("bounty_count");
+            let active_count: i32 = r.get("active_count");
+            let latest_bounty_at: Option<DateTime<Utc>> = r.get("latest_bounty_at");
+            serde_json::json!({
+                "id": id.to_string(),
+                "walletAddress": wallet_address,
+                "bountyCount": bounty_count,
+                "activeCount": active_count,
+                "latestBountyAt": latest_bounty_at.map(|d| d.to_rfc3339()),
+            })
+        })
+        .collect();
+    Ok(out)
+}
+
 pub async fn list_active(
     pool: &PgPool,
     now: DateTime<Utc>,
