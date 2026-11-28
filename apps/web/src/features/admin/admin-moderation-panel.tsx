@@ -127,11 +127,23 @@ export function AdminModerationPanel({
   const [payouts, setPayouts] = useState<AdminPayoutRow[] | null>(null);
   const [payoutsError, setPayoutsError] = useState<string | null>(null);
   const [runningPayouts, setRunningPayouts] = useState(false);
-  const [payoutNotice, setPayoutNotice] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const [identifier, setIdentifier] = useState("");
   const [reason, setReason] = useState("");
-  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const showToast = useCallback((kind: "success" | "error", text: string) => {
+    setToast({ kind, text });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) {
+      return;
+    }
+    const timer = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const persistWidgets = useCallback((next: WidgetConfig[]) => {
     setWidgets(next);
@@ -163,48 +175,51 @@ export function AdminModerationPanel({
     [persistWidgets, widgets],
   );
 
-  const fetchData = useCallback(() => {
-    fetch(`${apiBaseUrl()}/admin/creators`, {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        return (await res.json()) as AdminCreatorSummary[];
-      })
-      .then((rows) => {
-        setCreators(rows);
-        setCreatorsError(null);
-      })
-      .catch(() => {
-        setCreatorsError("Could not load creators list. Restart the API if you just updated it.");
-      });
+  const fetchData = useCallback(async (withToast = false) => {
+    setRefreshing(true);
+    try {
+      const [creatorsRes, payoutsRes] = await Promise.all([
+        fetch(`${apiBaseUrl()}/admin/creators`, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        }),
+        fetch(`${apiBaseUrl()}/admin/payouts`, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        }),
+      ]);
 
-    fetch(`${apiBaseUrl()}/admin/payouts`, {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        return (await res.json()) as AdminPayoutRow[];
-      })
-      .then((rows) => {
-        setPayouts(rows);
+      if (creatorsRes.ok) {
+        setCreators((await creatorsRes.json()) as AdminCreatorSummary[]);
+        setCreatorsError(null);
+      } else {
+        setCreatorsError("Could not load creators list. Restart the API if you just updated it.");
+      }
+
+      if (payoutsRes.ok) {
+        setPayouts((await payoutsRes.json()) as AdminPayoutRow[]);
         setPayoutsError(null);
-      })
-      .catch(() => {
+      } else {
         setPayoutsError("Could not load payouts.");
-      });
-  }, []);
+      }
+
+      if (withToast) {
+        showToast("success", "Admin data refreshed.");
+      }
+    } catch {
+      setCreatorsError("Could not reach the API.");
+      if (withToast) {
+        showToast("error", "Could not reach the API.");
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, [showToast]);
 
   useEffect(() => {
-    fetchData();
+    void fetchData(false);
   }, [fetchData]);
 
   const blockedSet = new Set(blocked.map((item) => item.identifier.toLowerCase()));
@@ -225,7 +240,7 @@ export function AdminModerationPanel({
           credentials: "include",
           headers: { "X-CSRF-Token": session.csrfToken },
         });
-        fetchData();
+        await fetchData(false);
       } catch {
         // local block still applies if API hasn't been restarted yet
       }
@@ -247,7 +262,7 @@ export function AdminModerationPanel({
     void freezeCreatorOnServer(trimmed);
     setIdentifier("");
     setReason("");
-    setFeedback(`Blocked "${trimmed}" and froze their ongoing active bounties.`);
+    showToast("success", `Blocked "${trimmed}" and froze their ongoing active bounties.`);
   }
 
   function renderWidget(id: WidgetId) {
@@ -528,17 +543,12 @@ export function AdminModerationPanel({
                 />
               </div>
             </div>
-            {feedback ? (
-              <p className="text-xs text-brand-green" role="status">
-                {feedback}
-              </p>
-            ) : null}
             <div>
               <Button
                 type="submit"
                 variant="outline"
                 size="sm"
-                className="border-destructive/50 text-destructive hover:bg-destructive/10"
+                className="border-destructive/50 text-destructive transition-all duration-150 hover:bg-destructive/10 active:scale-[0.98]"
               >
                 Block creator
               </Button>
@@ -583,7 +593,6 @@ export function AdminModerationPanel({
           return;
         }
         setRunningPayouts(true);
-        setPayoutNotice(null);
         try {
           const res = await fetch(`${apiBaseUrl()}/admin/payouts/run`, {
             method: "POST",
@@ -593,17 +602,24 @@ export function AdminModerationPanel({
           if (!res.ok) {
             throw new Error(`HTTP ${res.status}`);
           }
-          setPayoutNotice("Payout worker nudged. Refreshing payout statuses…");
-          fetchData();
+          showToast("success", "Payout worker triggered. Checking Devnet confirmations…");
+          await fetchData(false);
+          setTimeout(() => {
+            void fetchData(false);
+          }, 2500);
         } catch {
-          setPayoutsError("Could not trigger the payout worker.");
+          showToast("error", "Could not trigger the payout worker.");
         } finally {
           setRunningPayouts(false);
         }
       }
 
       return (
-        <section key="payouts" className="surface p-6 transition-all duration-200" aria-labelledby="admin-payouts-heading">
+        <section
+          key="payouts"
+          className="surface animate-in fade-in slide-in-from-bottom-2 p-6 transition-all duration-300"
+          aria-labelledby="admin-payouts-heading"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold tracking-[0.14em] text-brand-green uppercase">Treasury ops</p>
@@ -616,20 +632,23 @@ export function AdminModerationPanel({
                 type="button"
                 size="sm"
                 disabled={runningPayouts}
+                className="transition-all duration-150 active:scale-[0.98]"
                 onClick={() => void runPayoutWorker()}
               >
                 {runningPayouts ? "Running worker…" : "Run payout worker"}
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={fetchData}>
-                Refresh
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={refreshing}
+                className="transition-all duration-150 active:scale-[0.98]"
+                onClick={() => void fetchData(true)}
+              >
+                {refreshing ? "Refreshing…" : "Refresh"}
               </Button>
             </div>
           </div>
-          {payoutNotice ? (
-            <p className="mt-3 rounded-lg border border-brand-green/30 bg-brand-green/10 px-3 py-2 text-xs text-foreground" role="status">
-              {payoutNotice}
-            </p>
-          ) : null}
           {payoutsError ? (
             <p className="mt-4 text-sm text-destructive">{payoutsError}</p>
           ) : payouts === null ? (
@@ -730,16 +749,44 @@ export function AdminModerationPanel({
       ? activeSection
       : null;
 
+  const toastBanner = toast ? (
+    <div
+      className={`animate-in fade-in slide-in-from-top-2 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm duration-200 ${
+        toast.kind === "success"
+          ? "border-brand-green/40 bg-brand-green/10 text-foreground"
+          : "border-destructive/40 bg-destructive/10 text-destructive"
+      }`}
+      role="status"
+    >
+      <span>{toast.text}</span>
+      <button
+        type="button"
+        onClick={() => setToast(null)}
+        className="text-xs text-muted-foreground hover:text-foreground"
+      >
+        Dismiss
+      </button>
+    </div>
+  ) : null;
+
   if (focusedWidget) {
     return (
-      <div className="mt-6 grid gap-6">
+      <div className="animate-in fade-in slide-in-from-bottom-2 mt-6 grid gap-6 duration-300">
+        {toastBanner}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3">
           <p className="text-sm text-muted-foreground">
             Viewing focused section: <span className="font-medium capitalize text-foreground">{focusedWidget}</span>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={fetchData}>
-              Refresh data
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={refreshing}
+              className="transition-all duration-150 active:scale-[0.98]"
+              onClick={() => void fetchData(true)}
+            >
+              {refreshing ? "Refreshing…" : "Refresh data"}
             </Button>
             <Button size="sm" variant="outline" asChild>
               <Link href="/admin">All widgets (Overview)</Link>
@@ -752,19 +799,28 @@ export function AdminModerationPanel({
   }
 
   return (
-    <div className="mt-6 grid gap-6">
+    <div className="animate-in fade-in slide-in-from-bottom-2 mt-6 grid gap-6 duration-300">
+      {toastBanner}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3">
         <p className="text-sm text-muted-foreground">
           Customize your admin dashboard: show, hide, or reorder sections.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={fetchData}>
-            Refresh data
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={refreshing}
+            className="transition-all duration-150 active:scale-[0.98]"
+            onClick={() => void fetchData(true)}
+          >
+            {refreshing ? "Refreshing…" : "Refresh data"}
           </Button>
           <Button
             type="button"
             size="sm"
             variant={customizing ? "default" : "outline"}
+            className="transition-all duration-150 active:scale-[0.98]"
             onClick={() => setCustomizing((v) => !v)}
           >
             {customizing ? "Done customizing" : "Customize dashboard"}
