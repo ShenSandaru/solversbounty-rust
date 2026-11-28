@@ -13,6 +13,7 @@ export function CreatorBountyList({ frozen = false }: { frozen?: boolean }) {
   const { session } = useAuthSession();
   const [loaded, setLoaded] = useState<{ wallet: string; rows: BountyDraft[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     if (!session) {
@@ -20,10 +21,12 @@ export function CreatorBountyList({ frozen = false }: { frozen?: boolean }) {
     }
     const wallet = session.walletAddress;
     let active = true;
+    setError(null);
     listMyBounties(apiBaseUrl())
       .then((rows) => {
         if (active) {
           setLoaded({ wallet, rows });
+          setError(null);
         }
       })
       .catch((caught: unknown) => {
@@ -34,7 +37,7 @@ export function CreatorBountyList({ frozen = false }: { frozen?: boolean }) {
     return () => {
       active = false;
     };
-  }, [session]);
+  }, [session, retryCount]);
 
   const rows = session && loaded?.wallet === session.walletAddress ? loaded.rows : null;
 
@@ -47,12 +50,15 @@ export function CreatorBountyList({ frozen = false }: { frozen?: boolean }) {
   }
   if (error) {
     return (
-      <p
-        className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      <div
+        className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
         role="alert"
       >
-        {error}
-      </p>
+        <span>{error}</span>
+        <Button type="button" size="sm" variant="outline" onClick={() => setRetryCount((c) => c + 1)}>
+          Retry
+        </Button>
+      </div>
     );
   }
   if (!rows) {

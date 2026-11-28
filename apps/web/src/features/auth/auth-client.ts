@@ -190,7 +190,7 @@ async function errorFromResponse(response: Response): Promise<AuthClientError> {
     return new AuthClientError("The server rejected this request. Sign in again.", code);
   }
   if (response.status >= 500 || code === "NOT_READY") {
-    return new AuthClientError("The API is unavailable.", code);
+    return new AuthClientError("The API is unavailable.", "API_UNAVAILABLE");
   }
   return new AuthClientError("The request failed.", code);
 }

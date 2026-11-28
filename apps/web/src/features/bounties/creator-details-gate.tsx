@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useAuthSession } from "@/features/auth/auth-session";
+import { shortAddress, useWalletAuth } from "@/features/auth/use-wallet-auth";
 import { findCreatorBlock, subscribeBlockedCreators } from "@/features/admin/creator-moderation";
 
 export type CreatorType = "individual" | "academic" | "company" | "community";
@@ -92,6 +93,20 @@ function getProfileSnapshot(): CreatorProfile | null {
 
 export function CreatorDetailsGate({ children }: { children: React.ReactNode }) {
   const { session } = useAuthSession();
+  const {
+    address,
+    connecting,
+    ready,
+    phase,
+    busy,
+    error: authError,
+    prepared,
+    signMessage,
+    onConnect,
+    onSignIn,
+    onDisconnect,
+    onRetry,
+  } = useWalletAuth();
   const saved = useSyncExternalStore(subscribeProfile, getProfileSnapshot, () => null);
   const blockedEntry = useSyncExternalStore(
     subscribeBlockedCreators,
@@ -104,6 +119,53 @@ export function CreatorDetailsGate({ children }: { children: React.ReactNode }) 
   const [researchFocus, setResearchFocus] = useState("");
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  if (!session) {
+    return (
+      <section
+        className="surface animate-in fade-in slide-in-from-bottom-2 mt-6 max-w-xl p-6 duration-300"
+        aria-labelledby="creator-signin-heading"
+      >
+        <p className="text-xs font-semibold tracking-[0.14em] text-brand-green uppercase">Creator access</p>
+        <h2 id="creator-signin-heading" className="mt-2 text-xl font-semibold">
+          Sign in with Phantom to continue
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Connect your Phantom wallet and approve the sign-in request before creating a challenge. Signing in is free
+          and does not send SOL.
+        </p>
+        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          {!address ? (
+            <Button type="button" disabled={busy || !ready} onClick={() => void onConnect()}>
+              {phase === "connecting" || connecting ? "Connecting…" : ready ? "Connect Phantom" : "Checking session…"}
+            </Button>
+          ) : (
+            <>
+              <Button type="button" disabled={busy || !signMessage || !prepared} onClick={onSignIn}>
+                {phase === "signing" ? "Waiting for signature…" : prepared ? "Sign in to continue" : "Preparing…"}
+              </Button>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void onDisconnect()}>
+                Disconnect ({shortAddress(address)})
+              </Button>
+            </>
+          )}
+        </div>
+        {authError ? (
+          <div
+            className="animate-in fade-in slide-in-from-top-1 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/35 bg-destructive/10 px-3 py-2 text-sm text-destructive duration-200"
+            role="alert"
+          >
+            <span>{authError}</span>
+            {/unavailable|unreachable/i.test(authError) ? (
+              <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+                Retry
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+    );
+  }
 
   if (blockedEntry) {
     return (
@@ -153,7 +215,10 @@ export function CreatorDetailsGate({ children }: { children: React.ReactNode }) 
 
   if (showForm) {
     return (
-      <section className="surface mt-6 max-w-2xl p-6" aria-labelledby="creator-details-heading">
+      <section
+        className="surface animate-in fade-in slide-in-from-bottom-2 mt-6 max-w-2xl p-6 duration-300"
+        aria-labelledby="creator-details-heading"
+      >
         <p className="text-xs font-semibold tracking-[0.14em] text-brand-green uppercase">Step 1 · Creator details</p>
         <h2 id="creator-details-heading" className="mt-2 text-xl font-semibold">
           Tell us about your organization or research group
@@ -230,14 +295,14 @@ export function CreatorDetailsGate({ children }: { children: React.ReactNode }) 
 
   return (
     <div>
-      <div className="surface mt-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="surface mt-4 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="font-medium text-foreground">{saved.organizationName}</span>
           <span className="text-muted-foreground">· {creatorTypeLabels[saved.creatorType]}</span>
           {saved.researchFocus ? <span className="text-muted-foreground">· {saved.researchFocus}</span> : null}
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={openEditor}>
-          Edit creator details
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={openEditor}>
+          Edit details
         </Button>
       </div>
       {children}

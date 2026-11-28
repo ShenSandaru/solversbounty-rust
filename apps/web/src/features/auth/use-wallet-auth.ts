@@ -91,20 +91,45 @@ export function useWalletAuth() {
       return;
     }
     let active = true;
-    requestNonce(apiBaseUrl(), address)
-      .then((issued) => {
-        if (active) {
-          setPrepared(issued);
-          setError(null);
-        }
-      })
-      .catch((caught: unknown) => {
-        if (active) {
-          setError(caught instanceof AuthClientError ? caught.message : "The sign-in message could not be prepared.");
-        }
-      });
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const runPrepare = (attempt: number) => {
+      requestNonce(apiBaseUrl(), address)
+        .then((issued) => {
+          if (active) {
+            setPrepared(issued);
+            setError(null);
+          }
+        })
+        .catch((caught: unknown) => {
+          if (!active) {
+            return;
+          }
+          if (caught instanceof AuthClientError && caught.code === "API_UNAVAILABLE" && attempt < 2) {
+            retryTimer = setTimeout(() => {
+              if (active) {
+                runPrepare(attempt + 1);
+              }
+            }, 1500);
+            return;
+          }
+          setError(
+            caught instanceof AuthClientError
+              ? caught.code === "API_UNAVAILABLE"
+                ? "Service is temporarily unreachable. We'll reconnect automatically."
+                : caught.message
+              : "The sign-in message could not be prepared.",
+          );
+        });
+    };
+
+    runPrepare(0);
+
     return () => {
       active = false;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+      }
     };
   }, [address, prepareAttempt, ready, session]);
 
@@ -213,6 +238,31 @@ export function useWalletAuth() {
     }
   }, [disconnect]);
 
+  const onRetry = useCallback(() => {
+    setError(null);
+    restoreSession(apiBaseUrl())
+      .then((restored) => {
+        setSession(restored);
+        setError(null);
+      })
+      .catch((caught: unknown) => {
+        if (caught instanceof AuthClientError && caught.code === "UNAUTHENTICATED") {
+          setError(null);
+          return;
+        }
+        if (caught instanceof AuthClientError) {
+          setError(
+            caught.code === "API_UNAVAILABLE"
+              ? "Service is temporarily unreachable. We'll reconnect automatically."
+              : caught.message,
+          );
+        }
+      });
+    if (address && !session) {
+      setPrepareAttempt((attempt) => attempt + 1);
+    }
+  }, [address, session, setSession]);
+
   const busy = phase !== "idle" || connecting;
   const mismatch = Boolean(session && address && session.walletAddress !== address);
 
@@ -233,5 +283,6 @@ export function useWalletAuth() {
     onSignIn,
     onDisconnect,
     onLogout,
+    onRetry,
   };
 }

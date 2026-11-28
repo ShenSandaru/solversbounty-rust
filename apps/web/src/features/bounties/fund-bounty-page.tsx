@@ -34,6 +34,7 @@ export function FundBountyPage({ id }: { id: string }) {
   }, [id]);
 
   const load = useCallback(async () => {
+    setError(null);
     const next = await readFunding(apiBaseUrl(), id);
     setFunding(next);
     return next;
@@ -157,7 +158,19 @@ export function FundBountyPage({ id }: { id: string }) {
         </p>
       ) : null}
       {session && !funding && !error ? <p className="mt-6 text-sm text-muted-foreground">Loading funding requirements.</p> : null}
-      {error ? <p className="mt-6 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p> : null}
+      {error ? (
+        <div
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          role="alert"
+        >
+          <span>{error}</span>
+          {!funding ? (
+            <Button type="button" size="sm" variant="outline" onClick={() => void load().catch((caught: unknown) => setError(caught instanceof BountyClientError ? caught.message : "Funding details could not be loaded."))}>
+              Retry
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {notice ? <p className="mt-6 rounded-lg border border-brand-green/40 bg-brand-green/10 px-3 py-2 text-sm" role="status">{notice}</p> : null}
       {funding ? <FundingSummary funding={funding} busy={busy} walletMatches={walletMatches} pending={pending} onSend={(purpose) => void sendTransfer(purpose)} onCheck={(purpose) => void checkSignature(purpose, pending[purpose] ?? "")} onActivate={() => void activate()} /> : null}
     </PageContainer>

@@ -121,9 +121,11 @@ export function CreateBountyForm({
   const values = useWatch({ control: form.control });
 
   return (
-    <div className="mt-6">
-      <CreatorStepper current={saved && phase === "saved" ? "fund" : "draft"} isSignedIn={Boolean(session)} bountyId={saved?.id ?? bountyId} />
-      <nav aria-label="Wizard steps" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="mt-4">
+      {!bountyId ? (
+        <CreatorStepper current="draft" isSignedIn={Boolean(session)} bountyId={saved?.id} />
+      ) : null}
+      <nav aria-label="Wizard steps" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {WIZARD_STEPS.map((item, idx) => {
           const isCurrent = idx === step;
           const isCompleted = idx < step;
@@ -153,12 +155,13 @@ export function CreateBountyForm({
         })}
       </nav>
       {!session ? (
-        <div className="mb-6 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm leading-6" role="status">
-          <p className="font-medium text-foreground">Sign in with Phantom before saving</p>
-          <p className="mt-0.5 text-muted-foreground">
-            You can draft your challenge below, then use the Phantom button in the top-right header to sign in and save. Signing in does not send SOL.
-          </p>
-        </div>
+        <p
+          className="mb-4 rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2 text-xs text-muted-foreground"
+          role="status"
+        >
+          <span className="font-medium text-foreground">Connect Phantom in the header before saving.</span> You can
+          fill out the form below first — signing in does not send SOL.
+        </p>
       ) : null}
     <form
       className="grid gap-8"
@@ -191,7 +194,7 @@ export function CreateBountyForm({
         })(event);
       }}
     >
-      <section className={`surface grid gap-4 p-5 sm:p-6 ${step === 0 ? "" : "hidden"}`}>
+      <section className={`surface grid gap-4 p-5 sm:p-6 ${step === 0 ? "animate-in fade-in slide-in-from-bottom-2 duration-200" : "hidden"}`}>
         <SectionHeading step="1" title="Challenge Details" />
         <Field label="Bounty title" error={form.formState.errors.title?.message} htmlFor="title">
           <Input id="title" {...form.register("title")} />
@@ -204,13 +207,6 @@ export function CreateBountyForm({
           <Textarea id="description" {...form.register("description")} />
         </Field>
         <Field
-          label="Challenge question"
-          error={form.formState.errors.prompt?.message}
-          htmlFor="prompt"
-        >
-          <Textarea id="prompt" {...form.register("prompt")} />
-        </Field>
-        <Field
           label="Instructions"
           error={form.formState.errors.instructions?.message}
           htmlFor="instructions"
@@ -218,7 +214,7 @@ export function CreateBountyForm({
         >
           <Textarea id="instructions" {...form.register("instructions")} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Category" error={form.formState.errors.category?.message} htmlFor="category">
             <Select id="category" {...form.register("category")}>
               {categories.map(([value, label]) => (
@@ -245,14 +241,58 @@ export function CreateBountyForm({
         </div>
       </section>
 
-      <section className={`surface grid gap-4 p-5 sm:p-6 ${step === 1 ? "" : "hidden"}`}>
+      <section className={`surface grid gap-4 p-5 sm:p-6 ${step === 1 ? "animate-in fade-in slide-in-from-bottom-2 duration-200" : "hidden"}`}>
         <SectionHeading step="2" title="Questions" />
         <QuestionListEditor form={form} />
       </section>
 
-      <section className={`surface grid gap-4 p-5 sm:p-6 ${step === 3 ? "" : "hidden"}`}>
+      <section className={`surface grid gap-4 p-5 sm:p-6 ${step === 2 ? "animate-in fade-in slide-in-from-bottom-2 duration-200" : "hidden"}`}>
+        <SectionHeading step="3" title="Rules & Participation" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Attempt limit"
+            error={form.formState.errors.attemptLimit?.message}
+            htmlFor="attemptLimit"
+            hint="Proposed maximum is 10."
+          >
+            <Input
+              id="attemptLimit"
+              type="number"
+              min={1}
+              max={10}
+              {...form.register("attemptLimit", { valueAsNumber: true })}
+            />
+          </Field>
+          <Field label="Deadline" error={form.formState.errors.deadline?.message} htmlFor="deadline">
+            <Input id="deadline" type="datetime-local" {...form.register("deadline")} />
+          </Field>
+        </div>
+        <div className="mt-2 rounded-xl border border-border bg-card/50 p-4">
+          <h3 className="text-sm font-semibold">Research consent</h3>
+          <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+            Policy version research-consent-v1. A solving session cannot start until the solver
+            accepts it. The record covers wallet address, attempts, times, submitted answers, and
+            public chain transfers. The platform is privacy-conscious and pseudonymous.
+          </p>
+          <label className="mt-3 flex items-start gap-3 text-sm leading-6">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 accent-brand-purple"
+              {...form.register("consentAcknowledged")}
+            />
+            <span>I understand solvers must accept this research consent before a session starts.</span>
+          </label>
+          {form.formState.errors.consentAcknowledged?.message ? (
+            <p className="mt-2 text-sm text-destructive" role="alert">
+              {form.formState.errors.consentAcknowledged.message}
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <section className={`surface grid gap-4 p-5 sm:p-6 ${step === 3 ? "animate-in fade-in slide-in-from-bottom-2 duration-200" : "hidden"}`}>
         <SectionHeading step="4" title="Rewards & Funding" />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Reward per solver (SOL)"
             error={form.formState.errors.rewardSol?.message}
@@ -273,24 +313,7 @@ export function CreateBountyForm({
               {...form.register("maxRewardedSolvers", { valueAsNumber: true })}
             />
           </Field>
-          <Field
-            label="Attempt limit"
-            error={form.formState.errors.attemptLimit?.message}
-            htmlFor="attemptLimit"
-            hint="Proposed maximum is 10."
-          >
-            <Input
-              id="attemptLimit"
-              type="number"
-              min={1}
-              max={10}
-              {...form.register("attemptLimit", { valueAsNumber: true })}
-            />
-          </Field>
         </div>
-        <Field label="Deadline" error={form.formState.errors.deadline?.message} htmlFor="deadline">
-          <Input id="deadline" type="datetime-local" {...form.register("deadline")} />
-        </Field>
         <div className="rounded-xl border border-brand-green/25 bg-brand-green/[0.05] p-4" aria-live="polite">
           <h3 className="text-xs font-semibold tracking-[0.12em] text-brand-green uppercase">Reward calculation preview</h3>
           <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
@@ -314,30 +337,8 @@ export function CreateBountyForm({
         </div>
       </section>
 
-      <section className="surface grid gap-4 p-5 sm:p-6">
-        <SectionHeading step="3" title="Research consent" />
-        <p className="text-sm leading-6 text-muted-foreground">
-          Policy version research-consent-v1. A solving session cannot start until the solver
-          accepts it. The record covers wallet address, attempts, times, submitted answers, and
-          public chain transfers. The platform is privacy-conscious and pseudonymous.
-        </p>
-        <label className="flex items-start gap-3 text-sm leading-6">
-          <input
-            type="checkbox"
-            className="mt-1 size-4 accent-brand-purple"
-            {...form.register("consentAcknowledged")}
-          />
-          <span>I understand solvers must accept this research consent before a session starts.</span>
-        </label>
-        {form.formState.errors.consentAcknowledged?.message ? (
-          <p className="text-sm text-destructive" role="alert">
-            {form.formState.errors.consentAcknowledged.message}
-          </p>
-        ) : null}
-      </section>
-
       {step === 4 ? (
-        <section className="surface grid gap-5 p-5 sm:p-6">
+        <section className="surface animate-in fade-in slide-in-from-bottom-2 grid gap-5 p-5 duration-200 sm:p-6">
           <SectionHeading step="5" title="Review & Solver Preview" />
           <div className="rounded-xl border border-border bg-[#111116] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
