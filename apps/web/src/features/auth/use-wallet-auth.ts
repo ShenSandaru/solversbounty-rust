@@ -32,34 +32,52 @@ export function useWalletAuth() {
 
   useEffect(() => {
     let active = true;
-    restoreSession(apiBaseUrl())
-      .catch((caught: unknown) => {
-        if (!(caught instanceof AuthClientError) || caught.code !== "API_UNAVAILABLE") {
-          throw caught;
-        }
-        return restoreSession(apiBaseUrl());
-      })
-      .then((restored) => {
-        if (active && restored) {
-          setSession(restored);
-          setError(null);
-        }
-      })
-      .catch((caught: unknown) => {
-        if (!active || !(caught instanceof AuthClientError) || caught.code === "UNAUTHENTICATED") {
-          return;
-        }
-        setError(caught.message);
-      })
-      .finally(() => {
-        if (active) {
-          setReady(true);
-        }
-      });
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const runRestore = (attempt: number) => {
+      restoreSession(apiBaseUrl())
+        .then((restored) => {
+          if (active && restored) {
+            setSession(restored);
+            setError(null);
+          }
+        })
+        .catch((caught: unknown) => {
+          if (!active) {
+            return;
+          }
+          if (caught instanceof AuthClientError && caught.code === "UNAUTHENTICATED") {
+            setError(null);
+            return;
+          }
+          if (caught instanceof AuthClientError && caught.code === "API_UNAVAILABLE" && attempt < 2) {
+            retryTimer = setTimeout(() => {
+              if (active) {
+                runRestore(attempt + 1);
+              }
+            }, 1500);
+            return;
+          }
+          if (caught instanceof AuthClientError) {
+            setError(caught.message);
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setReady(true);
+          }
+        });
+    };
+
+    runRestore(0);
+
     return () => {
       active = false;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+      }
     };
-  }, []);
+  }, [setSession]);
 
   const address = publicKey?.toBase58() ?? null;
 
@@ -73,6 +91,7 @@ export function useWalletAuth() {
       .then((issued) => {
         if (active) {
           setPrepared(issued);
+          setError(null);
         }
       })
       .catch((caught: unknown) => {
@@ -84,6 +103,33 @@ export function useWalletAuth() {
       active = false;
     };
   }, [address, prepareAttempt, ready, session]);
+
+  useEffect(() => {
+    if (error !== "The API is unavailable.") {
+      return;
+    }
+    const retryOnReturn = () => {
+      restoreSession(apiBaseUrl())
+        .then((restored) => {
+          setSession(restored);
+          setError(null);
+        })
+        .catch((caught: unknown) => {
+          if (caught instanceof AuthClientError && caught.code === "UNAUTHENTICATED") {
+            setError(null);
+          }
+        });
+      if (address && !session) {
+        setPrepareAttempt((attempt) => attempt + 1);
+      }
+    };
+    window.addEventListener("focus", retryOnReturn);
+    window.addEventListener("online", retryOnReturn);
+    return () => {
+      window.removeEventListener("focus", retryOnReturn);
+      window.removeEventListener("online", retryOnReturn);
+    };
+  }, [address, error, session, setSession]);
 
   const onSignIn = useCallback(() => {
     if (!publicKey || !signMessage) {
