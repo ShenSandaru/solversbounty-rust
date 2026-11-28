@@ -122,8 +122,14 @@ export function SolverFeedbackPanel({ bountyId }: { bountyId: string }) {
       setLastSignature(signature);
       setComment("");
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Could not publish the on-chain review.";
-      setError(/reject|declin|cancel/i.test(message) ? "The wallet transaction was cancelled." : message);
+      const message = caught instanceof Error ? caught.message : "";
+      if (/reject|declin|cancel/i.test(message)) {
+        setError("The wallet transaction was cancelled.");
+      } else if (/insufficient|lamports|balance/i.test(message)) {
+        setError("Your wallet needs a small amount of Devnet SOL to cover the network fee.");
+      } else {
+        setError("We couldn't publish your on-chain review right now. Please try again.");
+      }
     } finally {
       setPhase("idle");
     }

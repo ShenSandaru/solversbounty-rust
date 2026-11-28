@@ -195,23 +195,23 @@ export function AdminModerationPanel({
         setCreators((await creatorsRes.json()) as AdminCreatorSummary[]);
         setCreatorsError(null);
       } else {
-        setCreatorsError("Could not load creators list. Restart the API if you just updated it.");
+        setCreatorsError("We couldn't load the creators list right now. Please try refreshing in a moment.");
       }
 
       if (payoutsRes.ok) {
         setPayouts((await payoutsRes.json()) as AdminPayoutRow[]);
         setPayoutsError(null);
       } else {
-        setPayoutsError("Could not load payouts.");
+        setPayoutsError("We couldn't load payout records right now. Please try refreshing.");
       }
 
       if (withToast) {
-        showToast("success", "Admin data refreshed.");
+        showToast("success", "Dashboard data is up to date.");
       }
     } catch {
-      setCreatorsError("Could not reach the API.");
+      setCreatorsError("Unable to connect right now. Please check your connection and try again.");
       if (withToast) {
-        showToast("error", "Could not reach the API.");
+        showToast("error", "Unable to connect right now. Please try again.");
       }
     } finally {
       setRefreshing(false);

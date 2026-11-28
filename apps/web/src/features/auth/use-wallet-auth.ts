@@ -59,7 +59,11 @@ export function useWalletAuth() {
             return;
           }
           if (caught instanceof AuthClientError) {
-            setError(caught.message);
+            setError(
+              caught.code === "API_UNAVAILABLE"
+                ? "Service is temporarily unreachable. We'll reconnect automatically."
+                : caught.message,
+            );
           }
         })
         .finally(() => {
@@ -105,7 +109,7 @@ export function useWalletAuth() {
   }, [address, prepareAttempt, ready, session]);
 
   useEffect(() => {
-    if (error !== "The API is unavailable.") {
+    if (!error || !/unavailable|unreachable/i.test(error)) {
       return;
     }
     const retryOnReturn = () => {

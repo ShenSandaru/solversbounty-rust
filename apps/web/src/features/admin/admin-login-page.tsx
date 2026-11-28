@@ -55,12 +55,12 @@ export function AdminLoginPage() {
         description="Sign in with an allowlisted Phantom wallet to access the Admin dashboard."
       />
 
-      <section className="surface mt-8 max-w-xl p-6" aria-labelledby="admin-login-heading">
+      <section className="surface animate-in fade-in slide-in-from-bottom-2 mt-8 max-w-xl p-6 duration-300" aria-labelledby="admin-login-heading">
         <h2 id="admin-login-heading" className="text-lg font-semibold">
           Wallet session
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Connect Phantom, then sign the server nonce message. An empty allowlist means there are no admins.
+          Connect your Phantom wallet and approve the sign-in request to access the Admin dashboard.
         </p>
 
         <div className="mt-5 flex flex-wrap gap-2">
@@ -116,7 +116,10 @@ export function AdminLoginPage() {
           </p>
         ) : null}
         {error ? (
-          <p className="mt-4 text-sm text-destructive" role="alert">
+          <p
+            className="animate-in fade-in slide-in-from-top-1 mt-4 rounded-lg border border-destructive/35 bg-destructive/10 px-3 py-2 text-sm text-destructive duration-200"
+            role="alert"
+          >
             {error}
           </p>
         ) : null}
@@ -124,12 +127,10 @@ export function AdminLoginPage() {
 
       {session && !isAdmin ? (
         <div
-          className="mt-6 max-w-xl rounded-xl border border-warning/40 bg-warning/[0.07] px-4 py-3 text-sm leading-6 text-muted-foreground"
+          className="animate-in fade-in slide-in-from-top-1 mt-6 max-w-xl rounded-xl border border-warning/40 bg-warning/[0.07] px-4 py-3 text-sm leading-6 text-muted-foreground duration-200"
           role="status"
         >
-          You are signed in, but this wallet is not on <code className="font-mono text-foreground">ADMIN_WALLET_ALLOWLIST</code>.
-          Add the address in <code className="font-mono text-foreground">apps/api/.env</code>, restart the API, then sign in
-          again.
+          This wallet does not have administrator access. Please switch to an authorized admin wallet and sign in again.
         </div>
       ) : null}
     </PageContainer>
