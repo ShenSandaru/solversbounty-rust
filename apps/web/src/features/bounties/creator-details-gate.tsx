@@ -1,0 +1,222 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+
+export type CreatorType = "individual" | "academic" | "company" | "community";
+
+export type CreatorProfile = {
+  organizationName: string;
+  creatorType: CreatorType;
+  researchFocus: string;
+  website: string;
+};
+
+const STORAGE_KEY = "sb-creator-profile";
+const CHANGE_EVENT = "sb-creator-profile-change";
+
+const creatorTypeLabels: Record<CreatorType, string> = {
+  individual: "Individual researcher",
+  academic: "Academic / University lab",
+  company: "Company / Startup",
+  community: "DAO / Community",
+};
+
+function readProfile(): CreatorProfile | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as Partial<CreatorProfile>;
+    if (!parsed.organizationName || typeof parsed.organizationName !== "string") {
+      return null;
+    }
+    const creatorType: CreatorType =
+      parsed.creatorType === "individual" ||
+      parsed.creatorType === "academic" ||
+      parsed.creatorType === "company" ||
+      parsed.creatorType === "community"
+        ? parsed.creatorType
+        : "individual";
+    return {
+      organizationName: parsed.organizationName,
+      creatorType,
+      researchFocus: typeof parsed.researchFocus === "string" ? parsed.researchFocus : "",
+      website: typeof parsed.website === "string" ? parsed.website : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeProfile(profile: CreatorProfile): void {
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+function subscribeProfile(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => undefined;
+  }
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(CHANGE_EVENT, onStoreChange);
+  };
+}
+
+let cachedRaw: string | null = null;
+let cachedProfile: CreatorProfile | null = null;
+
+function getProfileSnapshot(): CreatorProfile | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    cachedProfile = readProfile();
+  }
+  return cachedProfile;
+}
+
+export function CreatorDetailsGate({ children }: { children: React.ReactNode }) {
+  const saved = useSyncExternalStore(subscribeProfile, getProfileSnapshot, () => null);
+  const [editing, setEditing] = useState(false);
+  const [organizationName, setOrganizationName] = useState("");
+  const [creatorType, setCreatorType] = useState<CreatorType>("individual");
+  const [researchFocus, setResearchFocus] = useState("");
+  const [website, setWebsite] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const showForm = !saved || editing;
+
+  function openEditor() {
+    if (saved) {
+      setOrganizationName(saved.organizationName);
+      setCreatorType(saved.creatorType);
+      setResearchFocus(saved.researchFocus);
+      setWebsite(saved.website);
+    }
+    setError(null);
+    setEditing(true);
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedOrg = organizationName.trim();
+    if (trimmedOrg.length < 2) {
+      setError("Enter your organization or creator name (at least 2 characters).");
+      return;
+    }
+    writeProfile({
+      organizationName: trimmedOrg,
+      creatorType,
+      researchFocus: researchFocus.trim(),
+      website: website.trim(),
+    });
+    setError(null);
+    setEditing(false);
+  }
+
+  if (showForm) {
+    return (
+      <section className="surface mt-6 max-w-2xl p-6" aria-labelledby="creator-details-heading">
+        <p className="text-xs font-semibold tracking-[0.14em] text-brand-green uppercase">Step 1 · Creator details</p>
+        <h2 id="creator-details-heading" className="mt-2 text-xl font-semibold">
+          Tell us about your organization or research group
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Add a few basic details before creating your challenge. No email, password, or KYC is required—this is
+          stored locally in your browser.
+        </p>
+        <form className="mt-6 grid gap-4" onSubmit={handleSubmit}>
+          <div>
+            <Label htmlFor="creator-org-name">Organization or creator name *</Label>
+            <Input
+              id="creator-org-name"
+              value={organizationName}
+              onChange={(event) => setOrganizationName(event.target.value)}
+              placeholder="e.g. Applied Reasoning Lab"
+              className="mt-1.5"
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="creator-type">Creator type</Label>
+            <Select
+              id="creator-type"
+              value={creatorType}
+              onChange={(event) => setCreatorType(event.target.value as CreatorType)}
+              className="mt-1.5"
+            >
+              {Object.entries(creatorTypeLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="creator-focus">Research focus or domain (optional)</Label>
+            <Input
+              id="creator-focus"
+              value={researchFocus}
+              onChange={(event) => setResearchFocus(event.target.value)}
+              placeholder="e.g. Deductive logic, cipher analysis, math reasoning"
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="creator-website">Website or reference URL (optional)</Label>
+            <Input
+              id="creator-website"
+              type="url"
+              value={website}
+              onChange={(event) => setWebsite(event.target.value)}
+              placeholder="https://example.org"
+              className="mt-1.5"
+            />
+          </div>
+          {error ? (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Button type="submit">Continue to challenge builder</Button>
+            {saved ? (
+              <Button type="button" variant="outline" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      </section>
+    );
+  }
+
+  return (
+    <div>
+      <div className="surface mt-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-medium text-foreground">{saved.organizationName}</span>
+          <span className="text-muted-foreground">· {creatorTypeLabels[saved.creatorType]}</span>
+          {saved.researchFocus ? <span className="text-muted-foreground">· {saved.researchFocus}</span> : null}
+        </div>
+        <Button type="button" size="sm" variant="outline" onClick={openEditor}>
+          Edit creator details
+        </Button>
+      </div>
+      {children}
+    </div>
+  );
+}

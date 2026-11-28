@@ -1,6 +1,7 @@
 import { PageContainer } from "@/components/page-container";
 import { PageHeader } from "@/components/page-header";
 import { CreateBountyForm } from "./create-bounty-form";
+import { CreatorDetailsGate } from "./creator-details-gate";
 
 export function CreateBountyPage({ fromOnboarding = false }: { fromOnboarding?: boolean }) {
   return (
@@ -17,7 +18,9 @@ export function CreateBountyPage({ fromOnboarding = false }: { fromOnboarding?: 
         title="Define a challenge"
         description="Set the public question, the protected answer, and the Devnet reward terms. Saving creates a draft. It does not fund or activate the bounty."
       />
-      <CreateBountyForm />
+      <CreatorDetailsGate>
+        <CreateBountyForm />
+      </CreatorDetailsGate>
     </PageContainer>
   );
 }
