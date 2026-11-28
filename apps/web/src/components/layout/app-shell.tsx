@@ -8,6 +8,7 @@ import { WalletAuth } from "@/features/auth/wallet-auth";
 import {
   readOnboardingJourney,
   subscribeOnboardingJourney,
+  writeOnboardingJourney,
 } from "@/features/marketing/journey-preference";
 import { Brand } from "./brand";
 import { MobileTabBar } from "./mobile-tab-bar";
@@ -29,6 +30,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const context = pageContext(pathname, journey);
   const isAdmin = session?.role === "admin";
   const items = navItemsForMode(journey, { isAdmin });
+
+  useEffect(() => {
+    if (journey !== null) {
+      return;
+    }
+    if (
+      pathname === "/bounties/create" ||
+      pathname === "/research" ||
+      (pathname.startsWith("/bounties/") && (pathname.endsWith("/edit") || pathname.endsWith("/fund")))
+    ) {
+      writeOnboardingJourney("creator");
+    } else if (pathname === "/bounties" || pathname.startsWith("/bounties/")) {
+      writeOnboardingJourney("solver");
+    }
+  }, [journey, pathname]);
 
   useEffect(() => {
     if (!menuOpen) {

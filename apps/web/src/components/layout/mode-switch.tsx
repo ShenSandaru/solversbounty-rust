@@ -1,11 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { OnboardingJourney } from "@/features/marketing/journey-preference";
 import { writeOnboardingJourney } from "@/features/marketing/journey-preference";
 
-const modes: { value: OnboardingJourney; label: string }[] = [
-  { value: "solver", label: "Solver" },
-  { value: "creator", label: "Creator" },
+const modes: { value: OnboardingJourney; label: string; homeHref: string }[] = [
+  { value: "solver", label: "Solver", homeHref: "/bounties" },
+  { value: "creator", label: "Creator", homeHref: "/dashboard" },
 ];
 
 export function ModeSwitch({
@@ -15,6 +16,8 @@ export function ModeSwitch({
   mode: OnboardingJourney | null;
   className?: string;
 }) {
+  const router = useRouter();
+
   return (
     <div className={className}>
       <p className="mb-2 px-1 text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase">Mode</p>
@@ -35,7 +38,12 @@ export function ModeSwitch({
                   ? "bg-card text-foreground shadow-sm ring-1 ring-brand-green/50"
                   : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
               }`}
-              onClick={() => writeOnboardingJourney(item.value)}
+              onClick={() => {
+                writeOnboardingJourney(item.value);
+                if (!selected) {
+                  router.push(item.homeHref);
+                }
+              }}
             >
               {item.label}
             </button>

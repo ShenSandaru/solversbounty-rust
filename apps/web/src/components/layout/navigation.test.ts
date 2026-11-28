@@ -10,7 +10,6 @@ describe("navItemsForMode", () => {
     expect(navItemsForMode("solver").map((item) => item.label)).toEqual([
       "Marketplace",
       "My activity",
-      "Get started",
     ]);
   });
 
@@ -19,7 +18,6 @@ describe("navItemsForMode", () => {
       "My bounties",
       "Create bounty",
       "Research",
-      "Marketplace",
     ]);
   });
 

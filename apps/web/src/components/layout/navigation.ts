@@ -59,10 +59,10 @@ export const navItems = [
 export function navItemsForMode(mode: OnboardingJourney | null, options?: { isAdmin?: boolean }): NavItem[] {
   const withAdmin = (items: NavItem[]) => (options?.isAdmin ? [...items, adminItem] : items);
   if (mode === "solver") {
-    return withAdmin([marketplaceItem, solverActivityItem, getStartedItem]);
+    return withAdmin([marketplaceItem, solverActivityItem]);
   }
   if (mode === "creator") {
-    return withAdmin([creatorBountiesItem, createItem, researchItem, marketplaceItem]);
+    return withAdmin([creatorBountiesItem, createItem, researchItem]);
   }
   return withAdmin([marketplaceItem, getStartedItem]);
 }

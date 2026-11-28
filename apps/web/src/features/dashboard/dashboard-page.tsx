@@ -78,12 +78,25 @@ export function DashboardPage() {
                 <p className="mt-1 font-medium capitalize">{mode ?? "Not selected"}</p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
-                <Button size="sm" variant="outline" asChild>
-                  <Link href="/bounties">Marketplace</Link>
-                </Button>
-                <Button size="sm" variant="outline" asChild>
-                  <Link href="/bounties/create">Create bounty</Link>
-                </Button>
+                {mode === "creator" ? (
+                  <>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href="/dashboard">My bounties</Link>
+                    </Button>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href="/bounties/create">Create bounty</Link>
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href="/bounties">Marketplace</Link>
+                    </Button>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href="/dashboard">My activity</Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </section>
           </div>
