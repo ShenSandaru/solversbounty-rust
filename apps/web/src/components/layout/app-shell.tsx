@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useAuthSession } from "@/features/auth/auth-session";
 import { WalletAuth } from "@/features/auth/wallet-auth";
 import {
   readOnboardingJourney,
   subscribeOnboardingJourney,
+  writeOnboardingJourney,
 } from "@/features/marketing/journey-preference";
 import { Brand } from "./brand";
 import { MobileTabBar } from "./mobile-tab-bar";
@@ -29,6 +30,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const context = pageContext(pathname, journey);
   const isAdmin = session?.role === "admin";
   const items = navItemsForMode(journey, { isAdmin });
+
+  useEffect(() => {
+    if (journey !== null) {
+      return;
+    }
+    if (
+      pathname === "/bounties/create" ||
+      pathname === "/research" ||
+      (pathname.startsWith("/bounties/") && (pathname.endsWith("/edit") || pathname.endsWith("/fund")))
+    ) {
+      writeOnboardingJourney("creator");
+    } else if (pathname === "/bounties" || pathname.startsWith("/bounties/")) {
+      writeOnboardingJourney("solver");
+    }
+  }, [journey, pathname]);
 
   useEffect(() => {
     if (!menuOpen) {
@@ -84,14 +100,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         )}
-        {!sidebarCollapsed ? <ModeSwitch mode={journey} className="mb-6" /> : null}
+        {!sidebarCollapsed && isAdmin ? (
+          <p className="mb-2 px-1 text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase">
+            Admin console
+          </p>
+        ) : null}
+        {!sidebarCollapsed && !isAdmin ? <ModeSwitch mode={journey} className="mb-6" /> : null}
         <Navigation
           pathname={pathname}
           items={items}
           collapsed={sidebarCollapsed}
           onNavigate={() => setOpenOnPath(null)}
         />
-        {sidebarCollapsed ? (
+        {isAdmin ? null : sidebarCollapsed ? (
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
@@ -180,10 +201,12 @@ function Navigation({
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
+  const searchParams = useSearchParams();
+  const activeSection = searchParams.get("section");
   return (
     <nav aria-label="Primary" className={`flex flex-col gap-1 ${collapsed ? "items-center" : ""}`}>
       {items.map((item) => {
-        const active = isNavActive(pathname, item.href);
+        const active = isNavActive(pathname, item.href, activeSection);
         return (
           <Link
             key={`${item.href}-${item.label}`}
@@ -252,6 +275,41 @@ function NavItemIcon({ href }: { href: string }) {
     return (
       <svg viewBox="0 0 20 20" fill="none" className="size-4 shrink-0" aria-hidden="true">
         <path d="M10 3l6 2.5v4.5c0 3.5-2.5 5.8-6 7-3.5-1.2-6-3.5-6-7V5.5L10 3z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (href === "/admin?section=creators") {
+    return (
+      <svg viewBox="0 0 20 20" fill="none" className="size-4 shrink-0" aria-hidden="true">
+        <circle cx="7.5" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M3 15.5c.8-2.2 2.4-3.3 4.5-3.3s3.7 1.1 4.5 3.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="13.5" cy="7.5" r="2" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M14 12.4c1.4.3 2.5 1.3 3 3.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (href === "/admin?section=reviews") {
+    return (
+      <svg viewBox="0 0 20 20" fill="none" className="size-4 shrink-0" aria-hidden="true">
+        <path d="M3.5 4.5h13a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H8l-3.5 2.5V14H3.5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M6.5 8.5h7M6.5 11h4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (href === "/admin?section=moderation") {
+    return (
+      <svg viewBox="0 0 20 20" fill="none" className="size-4 shrink-0" aria-hidden="true">
+        <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M5.2 5.2l9.6 9.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (href === "/admin?section=payouts") {
+    return (
+      <svg viewBox="0 0 20 20" fill="none" className="size-4 shrink-0" aria-hidden="true">
+        <rect x="2.5" y="5" width="15" height="10" rx="2" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M2.5 8.5h15" stroke="currentColor" strokeWidth="1.5" />
+        <circle cx="14" cy="12" r="1" fill="currentColor" />
       </svg>
     );
   }

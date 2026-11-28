@@ -11,21 +11,25 @@ import { useAuthSession } from "@/features/auth/auth-session";
 import { BountyClientError, readMyBounty, type BountyDraft } from "./bounty-api";
 import { CreateBountyForm } from "./create-bounty-form";
 import type { CreateBountyFormValues } from "./create-bounty-schema";
+import { CreatorStepper } from "./creator-stepper";
 
 export function EditBountyPage({ id }: { id: string }) {
   const { session } = useAuthSession();
   const [draft, setDraft] = useState<BountyDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     if (!session) {
       return;
     }
     let active = true;
+    setError(null);
     readMyBounty(apiBaseUrl(), id)
       .then((loaded) => {
         if (active) {
           setDraft(loaded);
+          setError(null);
         }
       })
       .catch((caught: unknown) => {
@@ -36,10 +40,16 @@ export function EditBountyPage({ id }: { id: string }) {
     return () => {
       active = false;
     };
-  }, [id, session]);
+  }, [id, session, retryCount]);
 
   return (
     <PageContainer>
+      <CreatorStepper
+        current="draft"
+        isSignedIn={Boolean(session)}
+        bountyId={id}
+        isActive={draft?.status === "active"}
+      />
       <PageHeader
         eyebrow="Edit draft"
         title={draft?.title ?? "Your bounty"}
@@ -59,9 +69,15 @@ export function EditBountyPage({ id }: { id: string }) {
       />
       {!session ? <p className="mt-6 text-sm text-muted-foreground">Sign in to edit this draft.</p> : null}
       {error ? (
-        <p className="mt-6 text-sm text-destructive" role="alert">
-          {error}
-        </p>
+        <div
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          role="alert"
+        >
+          <span>{error}</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => setRetryCount((c) => c + 1)}>
+            Retry
+          </Button>
+        </div>
       ) : null}
       {session && !draft && !error ? <p className="mt-6 text-sm text-muted-foreground">Loading draft.</p> : null}
       {draft ? (
@@ -89,6 +105,28 @@ function localDateTime(iso: string): string {
 function formValues(draft: BountyDraft): Partial<CreateBountyFormValues> {
   const reward = formatLamportsAsSol(BigInt(draft.rewardLamports));
   const deadline = localDateTime(draft.deadline);
+  const questions =
+    draft.questions && draft.questions.length > 0
+      ? [...draft.questions]
+          .sort((a, b) => a.orderIndex - b.orderIndex)
+          .map((q) => ({
+            id: q.id,
+            orderIndex: q.orderIndex,
+            questionType: q.questionType,
+            prompt: q.prompt,
+            ...(q.options ? { options: q.options } : {}),
+            expectedAnswer: q.expectedAnswer,
+            verificationMethod: q.verificationMethod,
+          }))
+      : [
+          {
+            orderIndex: 0,
+            questionType: "short_answer" as const,
+            prompt: draft.prompt,
+            expectedAnswer: draft.expectedAnswer,
+            verificationMethod: draft.verificationMethod ?? "exact",
+          },
+        ];
   return {
     title: draft.title,
     description: draft.description,
@@ -97,6 +135,7 @@ function formValues(draft: BountyDraft): Partial<CreateBountyFormValues> {
     category: draft.category,
     expectedAnswer: draft.expectedAnswer,
     verificationMethod: draft.verificationMethod,
+    questions,
     rewardSol: reward,
     maxRewardedSolvers: draft.maxRewardedSolvers,
     attemptLimit: draft.attemptLimit,

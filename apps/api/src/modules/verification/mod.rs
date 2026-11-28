@@ -4,6 +4,7 @@ pub enum VerificationMethod {
     CaseInsensitive,
     NormalizedText,
     NumericExact,
+    Manual,
 }
 
 impl VerificationMethod {
@@ -13,6 +14,7 @@ impl VerificationMethod {
             "case_insensitive" => Some(Self::CaseInsensitive),
             "normalized_text" => Some(Self::NormalizedText),
             "numeric_exact" => Some(Self::NumericExact),
+            "manual" => Some(Self::Manual),
             _ => None,
         }
     }
@@ -26,15 +28,12 @@ pub fn answers_match(method: VerificationMethod, expected: &str, submitted: &str
             normalize_space(submitted) == normalize_space(expected)
         }
         VerificationMethod::NumericExact => numeric_text(submitted) == numeric_text(expected),
+        VerificationMethod::Manual => false,
     }
 }
 
 fn normalize_space(value: &str) -> String {
-    value
-        .trim()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn numeric_text(value: &str) -> Option<String> {
@@ -153,5 +152,21 @@ mod tests {
             "42",
             "forty-two"
         ));
+    }
+
+    #[test]
+    fn mcq_exact_match_accepts_correct_and_rejects_wrong_option() {
+        assert!(answers_match(
+            VerificationMethod::Exact,
+            "Option B",
+            "Option B"
+        ));
+        assert!(!answers_match(
+            VerificationMethod::Exact,
+            "Option B",
+            "Option A"
+        ));
+        assert!(VerificationMethod::from_db("manual") == Some(VerificationMethod::Manual));
+        assert!(!answers_match(VerificationMethod::Manual, "Option B", "Option B"));
     }
 }

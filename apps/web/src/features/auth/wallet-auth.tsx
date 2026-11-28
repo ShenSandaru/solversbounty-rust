@@ -23,6 +23,7 @@ export function WalletAuth() {
     onSignIn,
     onDisconnect,
     onLogout,
+    onRetry,
   } = useWalletAuth();
 
   return (
@@ -73,9 +74,14 @@ export function WalletAuth() {
         <p className="text-xs text-muted-foreground">This wallet does not support message signing.</p>
       ) : null}
       {error ? (
-        <p className="text-xs text-destructive" role="alert">
-          {error}
-        </p>
+        <div className="flex items-center gap-2 text-xs text-destructive" role="alert">
+          <span>{error}</span>
+          {/unavailable|unreachable/i.test(error) ? (
+            <button type="button" onClick={onRetry} className="underline underline-offset-2 hover:text-foreground">
+              Retry
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

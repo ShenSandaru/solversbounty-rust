@@ -26,6 +26,7 @@ export function ResearchDashboard() {
   const [analytics, setAnalytics] = useState<BountyAnalytics | null>(null);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     if (!session) {
@@ -33,6 +34,7 @@ export function ResearchDashboard() {
       return;
     }
     let active = true;
+    setListError(null);
     listMyBounties(apiBaseUrl())
       .then((rows) => {
         if (!active) {
@@ -51,7 +53,7 @@ export function ResearchDashboard() {
     return () => {
       active = false;
     };
-  }, [session]);
+  }, [session, retryCount]);
 
   const selectable = useMemo(
     () => (bounties ?? []).filter((row) => row.status === "active" || row.status === "closed" || row.status === "funding_pending" || row.status === "draft"),
@@ -121,9 +123,15 @@ export function ResearchDashboard() {
 
   if (listError) {
     return (
-      <p className="mt-6 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
-        {listError}
-      </p>
+      <div
+        className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        role="alert"
+      >
+        <span>{listError}</span>
+        <Button type="button" size="sm" variant="outline" onClick={() => setRetryCount((c) => c + 1)}>
+          Retry
+        </Button>
+      </div>
     );
   }
 

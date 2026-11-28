@@ -67,6 +67,41 @@ pub async fn list_bounties(
     Ok(Json(Value::Array(out)))
 }
 
+pub async fn admin_creators(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let pool = state.require_pool()?;
+    let user = resolve_auth_user(pool, &headers).await?;
+    if user.role != "admin" {
+        return Err(ApiError::forbidden("Forbidden."));
+    }
+    let rows = repo::list_creators(pool)
+        .await
+        .map_err(|_| ApiError::internal())?;
+    Ok(Json(Value::Array(rows)))
+}
+
+pub async fn admin_freeze_creator(
+    State(state): State<AppState>,
+    Path(wallet): Path<String>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let pool = state.require_pool()?;
+    require_csrf(&headers)?;
+    let user = resolve_auth_user(pool, &headers).await?;
+    if user.role != "admin" {
+        return Err(ApiError::forbidden("Forbidden."));
+    }
+    let frozen_count = repo::freeze_creator_bounties(pool, &wallet, Utc::now())
+        .await
+        .map_err(|_| ApiError::internal())?;
+    Ok(Json(serde_json::json!({
+        "walletAddress": wallet,
+        "frozenCount": frozen_count,
+    })))
+}
+
 pub async fn public_bounty(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -138,12 +173,28 @@ pub async fn patch_bounty(
         .map_err(|_| ApiError::internal())?;
     match updated {
         Ok(row) => {
-            let expected = decrypt_answer(&row.expected_answer_ciphertext, &key)
-                .map_err(|_| ApiError::internal())?;
-            Ok(Json(private_json(&row, &expected)))
+            let mut decrypted = Vec::with_capacity(row.questions.len());
+            for q in &row.questions {
+                let ans = decrypt_answer(&q.expected_answer_ciphertext, &key)
+                    .map_err(|_| ApiError::internal())?;
+                decrypted.push(ans);
+            }
+            let expected = decrypted.first().cloned().unwrap_or_default();
+            Ok(Json(
+                crate::modules::bounties::dto::private_json_with_questions(
+                    &row, &expected, &decrypted,
+                ),
+            ))
         }
         Err("missing") => Err(ApiError::not_found("Bounty not found.")),
         Err("not_draft") => Err(ApiError::conflict("Only draft bounties can be edited.")),
+        Err("invalid_question") => Err(ApiError::validation(
+            "Question does not belong to this bounty.",
+            vec![],
+        )),
+        Err("question_has_submissions") => Err(ApiError::conflict(
+            "Cannot remove a question that already has submission attempts.",
+        )),
         Err(_) => Err(ApiError::internal()),
     }
 }

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/page-container";
 import { PageHeader } from "@/components/page-header";
 import { shortAddress, useWalletAuth } from "@/features/auth/use-wallet-auth";
+import { AdminModerationPanel } from "./admin-moderation-panel";
 
 export function AdminLoginPage() {
   const {
@@ -28,20 +29,38 @@ export function AdminLoginPage() {
 
   const isAdmin = session?.role === "admin";
 
+  if (isAdmin && session) {
+    return (
+      <PageContainer>
+        <PageHeader
+          eyebrow="Administrator"
+          title="Admin dashboard"
+          description="Monitor creators, review on-chain solver feedback, manage creator blocks, and inspect payouts."
+        />
+        <AdminModerationPanel
+          adminWallet={session.walletAddress}
+          busy={busy}
+          onDisconnect={() => void onDisconnect()}
+          onLogout={() => void onLogout()}
+        />
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer>
       <PageHeader
         eyebrow="Administrator"
         title="Admin sign-in"
-        description="Use the same Phantom wallet login. Admin access is granted only when this wallet is listed in the API ADMIN_WALLET_ALLOWLIST. This is a minimal entry screen, not a full admin console."
+        description="Sign in with an allowlisted Phantom wallet to access the Admin dashboard."
       />
 
-      <section className="surface mt-8 max-w-xl p-6" aria-labelledby="admin-login-heading">
+      <section className="surface animate-in fade-in slide-in-from-bottom-2 mt-8 max-w-xl p-6 duration-300" aria-labelledby="admin-login-heading">
         <h2 id="admin-login-heading" className="text-lg font-semibold">
           Wallet session
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Connect Phantom, then sign the server nonce message. An empty allowlist means there are no admins.
+          Connect your Phantom wallet and approve the sign-in request to access the Admin dashboard.
         </p>
 
         <div className="mt-5 flex flex-wrap gap-2">
@@ -54,7 +73,11 @@ export function AdminLoginPage() {
               {phase === "connecting" || connecting ? "Connecting" : "Connect Phantom"}
             </Button>
           )}
-          {session ? (
+          {session && !isAdmin ? (
+            <Button type="button" disabled={busy} onClick={() => void onLogout()}>
+              {phase === "logging-out" ? "Switching session..." : "Switch to admin sign-in"}
+            </Button>
+          ) : session ? (
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void onLogout()}>
               {phase === "logging-out" ? "Signing out" : "Log out"}
             </Button>
@@ -93,7 +116,10 @@ export function AdminLoginPage() {
           </p>
         ) : null}
         {error ? (
-          <p className="mt-4 text-sm text-destructive" role="alert">
+          <p
+            className="animate-in fade-in slide-in-from-top-1 mt-4 rounded-lg border border-destructive/35 bg-destructive/10 px-3 py-2 text-sm text-destructive duration-200"
+            role="alert"
+          >
             {error}
           </p>
         ) : null}
@@ -101,31 +127,10 @@ export function AdminLoginPage() {
 
       {session && !isAdmin ? (
         <div
-          className="mt-6 max-w-xl rounded-xl border border-warning/40 bg-warning/[0.07] px-4 py-3 text-sm leading-6 text-muted-foreground"
+          className="animate-in fade-in slide-in-from-top-1 mt-6 max-w-xl rounded-xl border border-warning/40 bg-warning/[0.07] px-4 py-3 text-sm leading-6 text-muted-foreground duration-200"
           role="status"
         >
-          You are signed in, but this wallet is not on <code className="font-mono text-foreground">ADMIN_WALLET_ALLOWLIST</code>.
-          Add the address in <code className="font-mono text-foreground">apps/api/.env</code>, restart the API, then sign in
-          again.
-        </div>
-      ) : null}
-
-      {isAdmin ? (
-        <div className="mt-6 max-w-xl rounded-xl border border-brand-green/40 bg-brand-green/10 px-4 py-4 text-sm leading-6">
-          <p className="font-medium text-foreground">Admin session active</p>
-          <p className="mt-2 text-muted-foreground">
-            Ordinary product screens still use Solver/Creator mode. Protected ops endpoints such as{" "}
-            <code className="font-mono text-foreground">GET /admin/payouts</code> accept this session. There is no
-            separate moderation dashboard in this MVP.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button asChild>
-              <Link href="/dashboard">Open workspace</Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/bounties">Marketplace</Link>
-            </Button>
-          </div>
+          This wallet does not have administrator access. Please switch to an authorized admin wallet and sign in again.
         </div>
       ) : null}
     </PageContainer>

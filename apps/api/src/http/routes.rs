@@ -42,6 +42,8 @@ pub fn router(state: AppState) -> Router {
         .route("/bounties/{id}/analytics", get(bounties::bounty_analytics))
         .route("/sessions/{id}", get(submissions::read_session))
         .route("/sessions/{id}/result", get(submissions::session_result))
+        .route("/reviews/pending", get(submissions::pending_reviews))
+        .route("/submissions/{id}/review", post(submissions::review_submission))
         .route(
             "/sessions/{id}/submissions",
             post(submissions::submit_answer),
@@ -50,6 +52,8 @@ pub fn router(state: AppState) -> Router {
         .route("/bounties/{id}/payouts", get(rewards::bounty_payouts))
         .route("/admin/payouts", get(rewards::admin_payouts))
         .route("/admin/payouts/run", post(rewards::admin_run_payouts))
+        .route("/admin/creators", get(bounties::admin_creators))
+        .route("/admin/creators/{wallet}/freeze", post(bounties::admin_freeze_creator))
         .layer(RequestBodyLimitLayer::new(limit))
         .layer(cors)
         .layer(middleware::from_fn(mw::request_id))
