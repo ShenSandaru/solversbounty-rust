@@ -53,6 +53,7 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/payouts", get(rewards::admin_payouts))
         .route("/admin/payouts/run", post(rewards::admin_run_payouts))
         .route("/admin/creators", get(bounties::admin_creators))
+        .route("/admin/creators/{wallet}/freeze", post(bounties::admin_freeze_creator))
         .layer(RequestBodyLimitLayer::new(limit))
         .layer(cors)
         .layer(middleware::from_fn(mw::request_id))

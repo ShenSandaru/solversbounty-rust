@@ -82,6 +82,26 @@ pub async fn admin_creators(
     Ok(Json(Value::Array(rows)))
 }
 
+pub async fn admin_freeze_creator(
+    State(state): State<AppState>,
+    Path(wallet): Path<String>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let pool = state.require_pool()?;
+    require_csrf(&headers)?;
+    let user = resolve_auth_user(pool, &headers).await?;
+    if user.role != "admin" {
+        return Err(ApiError::forbidden("Forbidden."));
+    }
+    let frozen_count = repo::freeze_creator_bounties(pool, &wallet, Utc::now())
+        .await
+        .map_err(|_| ApiError::internal())?;
+    Ok(Json(serde_json::json!({
+        "walletAddress": wallet,
+        "frozenCount": frozen_count,
+    })))
+}
+
 pub async fn public_bounty(
     State(state): State<AppState>,
     Path(id): Path<String>,

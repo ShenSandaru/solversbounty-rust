@@ -311,6 +311,30 @@ fn to_public_questions(
         .collect()
 }
 
+pub async fn freeze_creator_bounties(
+    pool: &PgPool,
+    wallet_address: &str,
+    now: DateTime<Utc>,
+) -> Result<u64, sqlx::Error> {
+    let res = sqlx::query(&format!(
+        "UPDATE {bounties} b
+         SET status = 'closed'::bounty_status,
+             close_reason = 'admin'::bounty_close_reason,
+             closed_at = $1
+         FROM {users} u
+         WHERE b.creator_id = u.id
+           AND u.wallet_address = $2
+           AND b.status = 'active'::bounty_status",
+        bounties = tables::BOUNTIES,
+        users = tables::USERS
+    ))
+    .bind(now)
+    .bind(wallet_address)
+    .execute(pool)
+    .await?;
+    Ok(res.rows_affected())
+}
+
 pub async fn list_creators(pool: &PgPool) -> Result<Vec<serde_json::Value>, sqlx::Error> {
     let rows = sqlx::query(&format!(
         "SELECT u.id, u.wallet_address,

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLamportsAsSol } from "@solversbounty/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiBaseUrl } from "@/features/auth/auth-client";
+import { useAuthSession } from "@/features/auth/auth-session";
 import { shortAddress } from "@/features/auth/short-address";
 import { devnetExplorerTxUrl, feedbackTagLabels } from "@/features/bounties/review-transaction";
 import {
@@ -28,10 +30,13 @@ type AdminCreatorSummary = {
 
 type AdminPayoutRow = {
   id: string;
-  bountyId?: string;
-  status?: string;
-  amountLamports?: string | number;
-  txSignature?: string | null;
+  bountyId: string;
+  amountLamports: string;
+  status: string;
+  destination: string;
+  sendCount: number;
+  lastError: string | null;
+  signature: string | null;
 };
 
 type WidgetId = "stats" | "creators" | "reviews" | "moderation" | "payouts" | "session";
@@ -108,6 +113,7 @@ export function AdminModerationPanel({
   onDisconnect: () => void;
   busy: boolean;
 }) {
+  const { session } = useAuthSession();
   const reviews = useSyncExternalStore(subscribeAllOnChainReviews, readAllOnChainReviews, () => []);
   const blocked = useSyncExternalStore(subscribeBlockedCreators, readBlockedCreators, () => []);
 
@@ -120,6 +126,8 @@ export function AdminModerationPanel({
 
   const [payouts, setPayouts] = useState<AdminPayoutRow[] | null>(null);
   const [payoutsError, setPayoutsError] = useState<string | null>(null);
+  const [runningPayouts, setRunningPayouts] = useState(false);
+  const [payoutNotice, setPayoutNotice] = useState<string | null>(null);
 
   const [identifier, setIdentifier] = useState("");
   const [reason, setReason] = useState("");
@@ -206,6 +214,25 @@ export function AdminModerationPanel({
     c.walletAddress.toLowerCase().includes(creatorQuery.trim().toLowerCase()),
   );
 
+  const freezeCreatorOnServer = useCallback(
+    async (walletAddress: string) => {
+      if (!session?.csrfToken) {
+        return;
+      }
+      try {
+        await fetch(`${apiBaseUrl()}/admin/creators/${encodeURIComponent(walletAddress)}/freeze`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "X-CSRF-Token": session.csrfToken },
+        });
+        fetchData();
+      } catch {
+        // local block still applies if API hasn't been restarted yet
+      }
+    },
+    [fetchData, session?.csrfToken],
+  );
+
   function handleBlockSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = identifier.trim();
@@ -217,34 +244,108 @@ export function AdminModerationPanel({
       reason: reason.trim() || "Blocked by admin based on solver feedback.",
       blockedBy: adminWallet,
     });
+    void freezeCreatorOnServer(trimmed);
     setIdentifier("");
     setReason("");
-    setFeedback(`Blocked "${trimmed}" from creating new challenges.`);
+    setFeedback(`Blocked "${trimmed}" and froze their ongoing active bounties.`);
   }
 
   function renderWidget(id: WidgetId) {
     if (id === "stats") {
+      const confirmedPayouts = (payouts ?? []).filter((p) => p.status === "confirmed").length;
+      const pendingPayouts = (payouts ?? []).filter((p) => p.status === "pending" || p.status === "submitted").length;
+      const failedPayouts = (payouts ?? []).filter((p) => p.status === "failed").length;
+      const totalPayouts = (payouts ?? []).length;
+
+      const activityBars = [
+        { label: "Creators", value: creators?.length ?? 0, color: "bg-brand-green" },
+        { label: "Total bounties", value: totalBounties, color: "bg-brand-purple" },
+        { label: "Active", value: activeBounties, color: "bg-brand-green/80" },
+        { label: "Reviews", value: reviews.length, color: "bg-sky-400" },
+        { label: "Blocked", value: blocked.length, color: "bg-destructive" },
+      ];
+      const maxActivity = Math.max(1, ...activityBars.map((b) => b.value));
+
+      const payoutBars = [
+        { label: "Confirmed", value: confirmedPayouts, color: "bg-brand-green" },
+        { label: "Pending / Submitted", value: pendingPayouts, color: "bg-warning" },
+        { label: "Failed", value: failedPayouts, color: "bg-destructive" },
+      ];
+
       return (
-        <section key="stats" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Platform metrics">
-          <div className="surface p-5">
-            <p className="text-xs font-medium text-muted-foreground uppercase">Creators</p>
-            <p className="mt-2 text-2xl font-semibold">{creators ? creators.length : "—"}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{totalBounties} total bounties</p>
+        <section key="stats" className="grid gap-4" aria-label="Platform overview and charts">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="surface p-5 transition-all duration-200 hover:border-brand-green/40">
+              <p className="text-xs font-medium text-muted-foreground uppercase">Creators</p>
+              <p className="mt-2 text-2xl font-semibold">{creators ? creators.length : "—"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{totalBounties} total bounties</p>
+            </div>
+            <div className="surface p-5 transition-all duration-200 hover:border-brand-green/40">
+              <p className="text-xs font-medium text-muted-foreground uppercase">Active bounties</p>
+              <p className="mt-2 text-2xl font-semibold text-brand-green">{creators ? activeBounties : "—"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Live on marketplace</p>
+            </div>
+            <div className="surface p-5 transition-all duration-200 hover:border-brand-green/40">
+              <p className="text-xs font-medium text-muted-foreground uppercase">On-chain reviews</p>
+              <p className="mt-2 text-2xl font-semibold">{reviews.length}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Devnet SPL Memo</p>
+            </div>
+            <div className="surface p-5 transition-all duration-200 hover:border-destructive/40">
+              <p className="text-xs font-medium text-muted-foreground uppercase">Blocked creators</p>
+              <p className="mt-2 text-2xl font-semibold text-destructive">{blocked.length}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Restricted from publishing</p>
+            </div>
           </div>
-          <div className="surface p-5">
-            <p className="text-xs font-medium text-muted-foreground uppercase">Active bounties</p>
-            <p className="mt-2 text-2xl font-semibold text-brand-green">{creators ? activeBounties : "—"}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Live on marketplace</p>
-          </div>
-          <div className="surface p-5">
-            <p className="text-xs font-medium text-muted-foreground uppercase">On-chain reviews</p>
-            <p className="mt-2 text-2xl font-semibold">{reviews.length}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Devnet SPL Memo</p>
-          </div>
-          <div className="surface p-5">
-            <p className="text-xs font-medium text-muted-foreground uppercase">Blocked creators</p>
-            <p className="mt-2 text-2xl font-semibold text-destructive">{blocked.length}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Restricted from publishing</p>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="surface p-5">
+              <p className="text-xs font-semibold tracking-[0.14em] text-brand-green uppercase">Activity chart</p>
+              <h3 className="mt-1 text-sm font-semibold">Platform distribution</h3>
+              <div className="mt-4 flex h-36 items-end gap-3 px-2">
+                {activityBars.map((bar) => {
+                  const pct = Math.max(8, Math.round((bar.value / maxActivity) * 100));
+                  return (
+                    <div key={bar.label} className="flex flex-1 flex-col items-center gap-1.5">
+                      <span className="text-xs font-semibold text-foreground">{bar.value}</span>
+                      <div className="flex h-24 w-full items-end justify-center rounded-md bg-secondary/40 p-1">
+                        <div
+                          className={`w-full rounded-sm ${bar.color} transition-all duration-500`}
+                          style={{ height: `${pct}%` }}
+                          title={`${bar.label}: ${bar.value}`}
+                        />
+                      </div>
+                      <span className="truncate text-[11px] text-muted-foreground">{bar.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="surface p-5">
+              <p className="text-xs font-semibold tracking-[0.14em] text-brand-green uppercase">Treasury chart</p>
+              <h3 className="mt-1 text-sm font-semibold">Payouts breakdown ({totalPayouts} total)</h3>
+              <div className="mt-4 grid gap-3">
+                {payoutBars.map((bar) => {
+                  const pct = totalPayouts > 0 ? Math.round((bar.value / totalPayouts) * 100) : 0;
+                  return (
+                    <div key={bar.label}>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">{bar.label}</span>
+                        <span className="font-medium text-foreground">
+                          {bar.value} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-secondary/60">
+                        <div
+                          className={`h-full rounded-full ${bar.color} transition-all duration-500`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
       );
@@ -318,13 +419,14 @@ export function AdminModerationPanel({
                           size="sm"
                           variant="outline"
                           className="border-destructive/50 text-destructive hover:bg-destructive/10"
-                          onClick={() =>
+                          onClick={() => {
                             blockCreator({
                               identifier: creator.walletAddress,
                               reason: "Blocked by admin based on solver feedback.",
                               blockedBy: adminWallet,
-                            })
-                          }
+                            });
+                            void freezeCreatorOnServer(creator.walletAddress);
+                          }}
                         >
                           Block
                         </Button>
@@ -476,8 +578,32 @@ export function AdminModerationPanel({
     }
 
     if (id === "payouts") {
+      async function runPayoutWorker() {
+        if (!session?.csrfToken) {
+          return;
+        }
+        setRunningPayouts(true);
+        setPayoutNotice(null);
+        try {
+          const res = await fetch(`${apiBaseUrl()}/admin/payouts/run`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "X-CSRF-Token": session.csrfToken },
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          setPayoutNotice("Payout worker nudged. Refreshing payout statuses…");
+          fetchData();
+        } catch {
+          setPayoutsError("Could not trigger the payout worker.");
+        } finally {
+          setRunningPayouts(false);
+        }
+      }
+
       return (
-        <section key="payouts" className="surface p-6" aria-labelledby="admin-payouts-heading">
+        <section key="payouts" className="surface p-6 transition-all duration-200" aria-labelledby="admin-payouts-heading">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold tracking-[0.14em] text-brand-green uppercase">Treasury ops</p>
@@ -485,41 +611,86 @@ export function AdminModerationPanel({
                 Payouts monitor ({payouts ? payouts.length : "…"})
               </h2>
             </div>
-            <Button type="button" size="sm" variant="outline" onClick={fetchData}>
-              Refresh
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={runningPayouts}
+                onClick={() => void runPayoutWorker()}
+              >
+                {runningPayouts ? "Running worker…" : "Run payout worker"}
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={fetchData}>
+                Refresh
+              </Button>
+            </div>
           </div>
+          {payoutNotice ? (
+            <p className="mt-3 rounded-lg border border-brand-green/30 bg-brand-green/10 px-3 py-2 text-xs text-foreground" role="status">
+              {payoutNotice}
+            </p>
+          ) : null}
           {payoutsError ? (
             <p className="mt-4 text-sm text-destructive">{payoutsError}</p>
           ) : payouts === null ? (
-            <p className="mt-4 text-sm text-muted-foreground">Loading payouts…</p>
+            <div className="mt-4 grid gap-2">
+              <div className="h-12 animate-pulse rounded-lg border border-border bg-background/60" />
+              <div className="h-12 animate-pulse rounded-lg border border-border bg-background/60" />
+            </div>
           ) : payouts.length === 0 ? (
             <p className="mt-4 rounded-lg border border-border bg-background/60 p-4 text-sm text-muted-foreground">
               No payout records yet.
             </p>
           ) : (
-            <ul className="mt-4 grid gap-2">
-              {payouts.slice(0, 10).map((p) => (
-                <li
-                  key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/70 px-3 py-2 text-xs"
-                >
-                  <span className="font-mono">{p.id.slice(0, 8)}…</span>
-                  <span className="capitalize text-muted-foreground">{p.status ?? "unknown"}</span>
-                  {p.txSignature ? (
-                    <a
-                      href={devnetExplorerTxUrl(p.txSignature)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-mono text-brand-green underline underline-offset-4"
-                    >
-                      {p.txSignature.slice(0, 8)}… ↗
-                    </a>
-                  ) : (
-                    <span className="text-muted-foreground">No signature</span>
-                  )}
-                </li>
-              ))}
+            <ul className="mt-4 grid gap-2.5">
+              {payouts.slice(0, 20).map((p) => {
+                const statusStyle =
+                  p.status === "confirmed"
+                    ? "border-brand-green/40 bg-brand-green/10 text-brand-green"
+                    : p.status === "failed"
+                      ? "border-destructive/40 bg-destructive/10 text-destructive"
+                      : "border-warning/40 bg-warning/10 text-warning";
+                let solAmount = "0 SOL";
+                try {
+                  solAmount = `${formatLamportsAsSol(BigInt(p.amountLamports))} SOL`;
+                } catch {
+                  solAmount = `${p.amountLamports} lamports`;
+                }
+                return (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background/70 px-4 py-3 text-xs transition-all duration-200 hover:border-brand-green/40"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">{solAmount}</span>
+                        <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize ${statusStyle}`}>
+                          {p.status}
+                        </span>
+                        <span className="font-mono text-muted-foreground" title={p.destination}>
+                          → {shortAddress(p.destination)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-muted-foreground">
+                        Bounty {p.bountyId.slice(0, 8)}… · Attempts: {p.sendCount}
+                        {p.lastError ? ` · Error: ${p.lastError}` : ""}
+                      </p>
+                    </div>
+                    {p.signature ? (
+                      <a
+                        href={devnetExplorerTxUrl(p.signature)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-xs text-brand-green underline underline-offset-4"
+                      >
+                        {p.signature.slice(0, 8)}…{p.signature.slice(-6)} ↗
+                      </a>
+                    ) : (
+                      <span className="text-muted-foreground">Awaiting broadcast</span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

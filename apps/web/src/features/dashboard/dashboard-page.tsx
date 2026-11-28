@@ -8,6 +8,7 @@ import { PageContainer } from "@/components/page-container";
 import { PageHeader } from "@/components/page-header";
 import { useAuthSession } from "@/features/auth/auth-session";
 import { WalletBalance } from "@/features/auth/wallet-balance";
+import { findCreatorBlock, subscribeBlockedCreators } from "@/features/admin/creator-moderation";
 import {
   readOnboardingJourney,
   subscribeOnboardingJourney,
@@ -21,6 +22,11 @@ export function DashboardPage() {
   const searchParams = useSearchParams();
   const activeTab = searchParams.get("tab") === "profile" ? "profile" : "overview";
   const mode = useSyncExternalStore(subscribeOnboardingJourney, readOnboardingJourney, () => null);
+  const blockedEntry = useSyncExternalStore(
+    subscribeBlockedCreators,
+    () => findCreatorBlock(session?.walletAddress, null),
+    () => null,
+  );
   const walletCard = session ? (
     <div className="mt-6">
       <WalletBalance walletAddress={session.walletAddress} role={session.role} variant="card" />
@@ -135,11 +141,27 @@ export function DashboardPage() {
           description="Live list of bounties you own. Draft, fund, activate, then open owner analytics. Organizations and individuals use this same workspace."
         />
         {tabs}
+        {blockedEntry ? (
+          <section
+            className="mt-6 rounded-xl border border-destructive/40 bg-destructive/10 p-5 text-sm leading-6"
+            role="alert"
+          >
+            <p className="font-semibold text-destructive">Creator account blocked by administrator</p>
+            <p className="mt-1.5 text-foreground">
+              Your creator privileges are suspended and ongoing challenges have been frozen based on solver feedback.
+            </p>
+            <p className="mt-1 text-muted-foreground">Reason: {blockedEntry.reason}</p>
+          </section>
+        ) : null}
         {walletCard}
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button asChild>
-            <Link href="/bounties/create">Create bounty</Link>
-          </Button>
+          {blockedEntry ? (
+            <Button disabled>Create bounty (blocked)</Button>
+          ) : (
+            <Button asChild>
+              <Link href="/bounties/create">Create bounty</Link>
+            </Button>
+          )}
           <Button variant="outline" asChild>
             <Link href="/research">Owner analytics</Link>
           </Button>
@@ -148,7 +170,7 @@ export function DashboardPage() {
           <h2 id="owned-bounties" className="text-xl font-semibold">
             Owned bounties
           </h2>
-          <CreatorBountyList />
+          <CreatorBountyList frozen={Boolean(blockedEntry)} />
         </section>
       </PageContainer>
     );

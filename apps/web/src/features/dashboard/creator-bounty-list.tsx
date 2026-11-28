@@ -9,7 +9,7 @@ import { BountyClientError, listMyBounties, type BountyDraft } from "@/features/
 import { formatDeadline } from "@/lib/dates";
 import { closeReasonLabels, statusLabels } from "@/lib/labels";
 
-export function CreatorBountyList() {
+export function CreatorBountyList({ frozen = false }: { frozen?: boolean }) {
   const { session } = useAuthSession();
   const [loaded, setLoaded] = useState<{ wallet: string; rows: BountyDraft[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,15 +92,25 @@ export function CreatorBountyList() {
                 <span className="font-medium">{bounty.title}</span>
               </td>
               <td className="px-4 py-3">
-                <span className="rounded-full border border-input bg-secondary px-2.5 py-1 text-xs font-medium">
-                  {bounty.closeReason && bounty.closeReason in closeReasonLabels
-                    ? closeReasonLabels[bounty.closeReason as keyof typeof closeReasonLabels]
-                    : statusLabels[bounty.status]}
-                </span>
+                {frozen ? (
+                  <span className="rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive">
+                    Frozen by admin
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-input bg-secondary px-2.5 py-1 text-xs font-medium">
+                    {bounty.closeReason && bounty.closeReason in closeReasonLabels
+                      ? closeReasonLabels[bounty.closeReason as keyof typeof closeReasonLabels]
+                      : statusLabels[bounty.status]}
+                  </span>
+                )}
               </td>
               <td className="px-4 py-3">{formatDeadline(bounty.deadline)}</td>
               <td className="px-4 py-3">
-                <div className="flex flex-wrap gap-x-3 gap-y-1">{nextActions(bounty)}</div>
+                {frozen ? (
+                  <span className="text-xs text-muted-foreground">Actions suspended</span>
+                ) : (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1">{nextActions(bounty)}</div>
+                )}
               </td>
             </tr>
           ))}
