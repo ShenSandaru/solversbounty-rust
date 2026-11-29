@@ -4,7 +4,7 @@
 
 SolversBounty is a wallet-authenticated cognitive micro-task marketplace and human reasoning research platform. Creators publish predefined challenges, fund a fixed SOL reward pool on Solana Devnet, pay a separate 5% commission on that pool, and study how people attempt those challenges. Solvers connect a wallet, submit answers, and receive the same micro-reward when the backend judges them eligible. Solvers do not pay a participation fee.
 
-**Document status:** Product implementation in progress. Sole API is Rust `apps/api` ([ADR-013](docs/decisions/ADR-013-rust-api-modular-monolith.md)). NestJS has been removed. Requirement statuses live in [REQUIREMENTS.md](docs/product/REQUIREMENTS.md). Live Phantom login, live Devnet funding, and live payout broadcast are not verified yet.
+**Document status:** Product implementation in progress. Sole API is Rust `apps/api` ([ADR-013](docs/decisions/ADR-013-rust-api-modular-monolith.md)). NestJS has been removed. Requirement statuses live in [REQUIREMENTS.md](docs/product/REQUIREMENTS.md). Live ADR-012 Devnet funding is verified; live Phantom login and live payout broadcast remain open.
 
 The hackathon MVP uses a **backend-managed custodial Devnet treasury**. Wallet login and SOL transfers are on Solana. Custody of reward funds is not trustless escrow. See [ADR-002](docs/decisions/ADR-002-custodial-devnet-treasury.md).
 
@@ -49,7 +49,7 @@ Monorepo with Next.js web, Rust Axum API, shared TypeScript contracts, and produ
 ├── LICENSE
 ├── README.md
 ├── apps/
-│   ├── api/       Rust Axum API (sqlx + db schema)
+│   ├── api/          Rust Axum API (sqlx + db schema)
 │   └── web/          Next.js frontend
 ├── packages/
 │   ├── shared/       Shared Zod contracts and constants
