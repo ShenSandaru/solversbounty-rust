@@ -16,7 +16,7 @@ export function BountyCard({ bounty }: { bounty: PublicBounty }) {
         <CategoryBadge category={bounty.category} />
       </div>
       <h2 className="mt-3 text-lg font-semibold tracking-tight">
-        <Link href={`/bounties/${bounty.id}`} className="rounded-sm after:absolute after:inset-0 after:content-[''] group-hover:text-white">
+        <Link href={`/bounties/${bounty.id}`} className="rounded-sm after:absolute after:inset-0 after:content-[''] group-hover:text-brand-purple">
           {bounty.title}
         </Link>
       </h2>

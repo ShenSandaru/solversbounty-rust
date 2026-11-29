@@ -45,3 +45,36 @@ test("missing consent, a past deadline, and too many attempts fail", () => {
     );
   }
 });
+
+test("multi-question wizard payload without legacy prompt/expectedAnswer passes", () => {
+  const parsed = createBountyFormSchema(now).safeParse({
+    title: "Multi-question challenge",
+    description: "Three quick questions.",
+    instructions: "",
+    category: "logic" as const,
+    questions: [
+      {
+        orderIndex: 0,
+        questionType: "multiple_choice" as const,
+        prompt: "What is 2 + 2?",
+        options: ["2", "3", "4", "5"],
+        expectedAnswer: "4",
+        verificationMethod: "exact" as const,
+      },
+      {
+        orderIndex: 1,
+        questionType: "short_answer" as const,
+        prompt: "What is the capital of Japan?",
+        expectedAnswer: "Tokyo",
+        verificationMethod: "case_insensitive" as const,
+      },
+    ],
+    rewardSol: "0.01",
+    maxRewardedSolvers: 5,
+    attemptLimit: 3,
+    deadline: "2026-12-01T12:00",
+    difficulty: "introductory" as const,
+    consentAcknowledged: true,
+  });
+  expect(parsed.success).toBe(true);
+});

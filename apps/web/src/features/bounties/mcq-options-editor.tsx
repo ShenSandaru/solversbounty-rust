@@ -53,7 +53,7 @@ export function McqOptionsEditor({
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-border/70 bg-[#111116]/60 p-3">
+    <div className="space-y-2 rounded-lg border border-border/70 bg-muted/50 p-3">
       <div className="flex items-center justify-between gap-2">
         <Label className="text-xs font-medium text-muted-foreground">
           Multiple-choice options (at least 2 distinct options)
