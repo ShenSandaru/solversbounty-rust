@@ -63,10 +63,10 @@ export function QuestionEditor({
   };
 
   return (
-    <div className="surface space-y-4 rounded-xl border border-border bg-[#22222B] p-4 sm:p-5">
+    <div className="surface space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-[#9945FF]/40 bg-[#9945FF]/15 px-2.5 py-0.5 text-xs font-medium text-[#d4b8ff]">
+          <span className="rounded-full border border-brand-purple/40 bg-brand-purple/15 px-2.5 py-0.5 text-xs font-medium text-brand-purple">
             Question {index + 1}
           </span>
           <span className="text-xs text-muted-foreground">

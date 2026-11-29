@@ -45,7 +45,7 @@ export function CsvImportPanel({
       .map((r) => r.question as CreateQuestionInput) ?? [];
 
   return (
-    <div className="rounded-xl border border-[#9945FF]/40 bg-[#22222B] p-4 space-y-4">
+    <div className="rounded-xl border border-brand-purple/40 bg-card p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="text-sm font-semibold">Import questions from CSV</h4>
@@ -70,7 +70,7 @@ export function CsvImportPanel({
           e.preventDefault();
           void handleFile(e.dataTransfer.files?.[0] ?? null);
         }}
-        className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-[#111116]/60 px-4 py-6 text-center hover:border-[#9945FF]"
+        className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/50 px-4 py-6 text-center hover:border-brand-purple"
       >
         <Upload className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
         <span className="text-xs text-foreground">
@@ -94,7 +94,7 @@ export function CsvImportPanel({
         <div className="space-y-3">
           <div className="max-h-60 overflow-auto rounded-lg border border-border">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#111116] text-muted-foreground">
+              <thead className="bg-muted text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">Row</th>
                   <th className="px-3 py-2">Prompt</th>
@@ -112,7 +112,7 @@ export function CsvImportPanel({
                     <td className="px-3 py-2">{row.verificationMethod || "—"}</td>
                     <td className="px-3 py-2">
                       {row.valid ? (
-                        <span className="text-[#14F195]">Valid</span>
+                        <span className="text-reward">Valid</span>
                       ) : (
                         <span className="text-destructive">{row.errors.join(" ")}</span>
                       )}

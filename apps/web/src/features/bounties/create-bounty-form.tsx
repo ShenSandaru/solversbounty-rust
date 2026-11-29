@@ -67,10 +67,7 @@ export function CreateBountyForm({
       title: "",
       description: "",
       instructions: "",
-      prompt: "",
       category: "logic",
-      expectedAnswer: "",
-      verificationMethod: "exact",
       questions: [
         {
           orderIndex: 0,
@@ -140,10 +137,10 @@ export function CreateBountyForm({
               aria-current={isCurrent ? "step" : undefined}
               className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
                 isCurrent
-                  ? "border-[#9945FF] bg-[#9945FF]/15 font-semibold text-foreground"
+                  ? "border-brand-purple bg-brand-purple/15 font-semibold text-foreground"
                   : isCompleted
-                    ? "border-[#14F195]/40 bg-[#22222B] text-foreground hover:border-[#14F195]"
-                    : "border-border/50 bg-[#111116] text-muted-foreground opacity-60"
+                    ? "border-brand-green/40 bg-card text-foreground hover:border-brand-green"
+                    : "border-border/60 bg-muted/50 text-muted-foreground opacity-70"
               }`}
             >
               <span className="block font-mono text-[10px] uppercase text-muted-foreground">
@@ -171,27 +168,38 @@ export function CreateBountyForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        void form.handleSubmit(async (values) => {
-          if (!session) {
+        void form.handleSubmit(
+          async (values) => {
+            if (!session) {
+              setPhase("error");
+              setMessage("Sign in before saving a draft.");
+              return;
+            }
+            setPhase("saving");
+            setMessage(null);
+            try {
+              const body = bountyWriteBody(values);
+              const draft = bountyId
+                ? await updateBounty(apiBaseUrl(), session.csrfToken, bountyId, body)
+                : await createBounty(apiBaseUrl(), session.csrfToken, body);
+              setSaved(draft);
+              setPhase("saved");
+            } catch (caught) {
+              setSaved(null);
+              setPhase("error");
+              setMessage(caught instanceof BountyClientError ? caught.message : "The bounty could not be saved.");
+            }
+          },
+          (errors) => {
+            const firstError = Object.values(errors).find((e) => e?.message)?.message;
             setPhase("error");
-            setMessage("Sign in before saving a draft.");
-            return;
-          }
-          setPhase("saving");
-          setMessage(null);
-          try {
-            const body = bountyWriteBody(values);
-            const draft = bountyId
-              ? await updateBounty(apiBaseUrl(), session.csrfToken, bountyId, body)
-              : await createBounty(apiBaseUrl(), session.csrfToken, body);
-            setSaved(draft);
-            setPhase("saved");
-          } catch (caught) {
-            setSaved(null);
-            setPhase("error");
-            setMessage(caught instanceof BountyClientError ? caught.message : "The bounty could not be saved.");
-          }
-        })(event);
+            setMessage(
+              typeof firstError === "string"
+                ? firstError
+                : "Please check all required fields across previous steps before saving.",
+            );
+          },
+        )(event);
       }}
     >
       <section className={`surface grid gap-4 p-5 sm:p-6 ${step === 0 ? "animate-in fade-in slide-in-from-bottom-2 duration-200" : "hidden"}`}>
@@ -340,10 +348,10 @@ export function CreateBountyForm({
       {step === 4 ? (
         <section className="surface animate-in fade-in slide-in-from-bottom-2 grid gap-5 p-5 duration-200 sm:p-6">
           <SectionHeading step="5" title="Review & Solver Preview" />
-          <div className="rounded-xl border border-border bg-[#111116] p-4 space-y-3">
+          <div className="rounded-xl border border-border bg-muted/50 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-semibold">{values.title || "Untitled challenge"}</h3>
-              <span className="rounded-full border border-[#9945FF]/40 bg-[#9945FF]/15 px-2.5 py-0.5 text-xs text-[#d4b8ff]">
+              <span className="rounded-full border border-brand-purple/40 bg-brand-purple/15 px-2.5 py-0.5 text-xs font-medium text-brand-purple">
                 {values.category ? categoryLabels[values.category] : "Logic"}
               </span>
             </div>
@@ -358,7 +366,7 @@ export function CreateBountyForm({
           <div className="space-y-3">
             <h4 className="text-sm font-semibold">Solver Preview (expected answers hidden)</h4>
             {(values.questions ?? []).map((q, idx) => (
-              <div key={idx} className="rounded-lg border border-border/70 bg-[#111116]/70 p-3 space-y-2">
+              <div key={idx} className="rounded-lg border border-border/70 bg-muted/40 p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Question {idx + 1}</span>
                   <span>{q.questionType ? questionTypeLabels[q.questionType] : "Short answer"}</span>
@@ -369,7 +377,7 @@ export function CreateBountyForm({
                     {q.options.map((opt, optIdx) => (
                       <li
                         key={optIdx}
-                        className="rounded border border-border/60 bg-[#22222B] px-2.5 py-1.5 text-xs text-foreground"
+                        className="rounded border border-border/60 bg-card px-2.5 py-1.5 text-xs text-foreground"
                       >
                         {opt}
                       </li>
@@ -380,10 +388,10 @@ export function CreateBountyForm({
             ))}
           </div>
 
-          <dl className="grid gap-3 rounded-xl border border-[#14F195]/25 bg-[#14F195]/[0.04] p-4 text-sm sm:grid-cols-3">
+          <dl className="grid gap-3 rounded-xl border border-brand-green/25 bg-brand-green/[0.05] p-4 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-muted-foreground">Reward pool</dt>
-              <dd className="font-mono text-[#14F195]">{principal ?? "—"} SOL</dd>
+              <dd className="font-mono text-reward">{principal ?? "—"} SOL</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">5% Commission</dt>
@@ -486,7 +494,7 @@ function Field({
 function SectionHeading({ step, title }: { step: string; title: string }) {
   return (
     <h2 className="flex items-center gap-3 text-lg font-semibold">
-      <span className="grid size-7 place-items-center rounded-full bg-brand-gradient font-mono text-xs font-bold text-[#111116]" aria-hidden="true">
+      <span className="grid size-7 place-items-center rounded-full bg-brand-gradient font-mono text-xs font-bold text-primary-foreground" aria-hidden="true">
         {step}
       </span>
       {title}
